@@ -283,4 +283,7 @@ func TestImportMatchesCatalogAndVerifies(t *testing.T) {
 	if err != nil || len(got) != 1 || got[0].Role != "custom" || !strings.Contains(got[0].MainPath(root), "custom") {
 		t.Fatalf("custom import: %+v %v", got, err)
 	}
+	if m, err := Resolve(root, got[0].ID); err != nil || m.MainPath(root) != got[0].MainPath(root) {
+		t.Fatalf("an imported model must be selectable by its listed id %q: %v", got[0].ID, err)
+	}
 }

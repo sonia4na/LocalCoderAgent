@@ -39,7 +39,8 @@ type ModelEntry struct {
 	Active bool
 }
 
-// Backend lets the session change models without knowing how engines are started.
+// Backend lets the session change models without knowing how engines are started. When Switch fails it
+// may still return the previous model's restarted engine (a new address), which the session adopts.
 type Backend interface {
 	Models() []ModelEntry
 	Switch(ctx context.Context, id string) (Engine, error)

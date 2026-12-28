@@ -195,12 +195,15 @@ func cmdModel(r *REPL, ctx context.Context, arg string) bool {
 		eng, err = r.Backend.Switch(tctx, target.ID)
 	})
 	r.Con.Idle()
+	// A failed switch may hand back the previous model, restarted on a new port.
+	if eng.Client != nil {
+		r.Agent.SetEngine(eng.Client, eng.Ctx)
+		r.Label, r.Ctx = eng.Label, eng.Ctx
+	}
 	if err != nil {
 		r.say(st.Red("  ✗ Could not switch: " + err.Error()))
 		return false
 	}
-	r.Agent.SetEngine(eng.Client, eng.Ctx)
-	r.Label, r.Ctx = eng.Label, eng.Ctx
 	r.say(st.Green("  ✓ Now using "+eng.Label) + st.Dim(fmt.Sprintf(" · ctx %s. The next reply re-reads the conversation, so it starts slower.", kfmt(eng.Ctx))))
 	return false
 }

@@ -133,6 +133,14 @@ func Resolve(root, spec string) (Model, error) {
 	if st, err := os.Stat(spec); err == nil && !st.IsDir() {
 		return FromFile(spec)
 	}
+	// Imported files are listed as "file:<name>".
+	if strings.HasPrefix(strings.ToLower(spec), "file:") {
+		for _, m := range Installed(root) {
+			if strings.EqualFold(m.ID, spec) {
+				return m, nil
+			}
+		}
+	}
 	return Model{}, fmt.Errorf("unknown model %q (try: lca models)", spec)
 }
 

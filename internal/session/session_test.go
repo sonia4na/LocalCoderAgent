@@ -83,6 +83,9 @@ func TestListLatestTitleAndPrune(t *testing.T) {
 	if l := st.List(); len(l) != 1 || l[0].ID != ids[1] {
 		t.Fatalf("after prune: %+v", l)
 	}
+	if _, err := os.Stat(empty.Path()); !os.IsNotExist(err) {
+		t.Fatalf("the unused session file should be deleted: %v", err)
+	}
 }
 
 func TestProjectDirIsStableAndSafe(t *testing.T) {

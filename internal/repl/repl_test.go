@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -323,6 +324,7 @@ type fakeBackend struct {
 	active  string
 	engine  Engine
 	switchd string
+	failure error
 }
 
 func (f *fakeBackend) Models() []ModelEntry {
@@ -334,8 +336,26 @@ func (f *fakeBackend) Models() []ModelEntry {
 
 func (f *fakeBackend) Switch(_ context.Context, id string) (Engine, error) {
 	f.switchd = id
+	if f.failure != nil {
+		return f.engine, f.failure
+	}
 	f.active = id
 	return f.engine, nil
+}
+
+func TestFailedSwitchKeepsWorkingOnTheRestoredModel(t *testing.T) {
+	h := newHarness(t, "/model qwen4-35b\nhello\n", perm.ModeAsk, step{text: "unused"})
+	restored := newServer(t, step{text: "still the small model"})
+	h.r.Backend = &fakeBackend{active: "qwen3.5-4b", failure: errors.New("out of memory"),
+		engine: Engine{Client: restored.client(), Ctx: 32768, Label: "Qwen3.5-4B"}}
+	out := h.run()
+	has(t, out, "Could not switch: out of memory", "still the small model")
+	if len(restored.requests()) != 1 || len(h.srv.requests()) != 0 {
+		t.Errorf("requests restored=%d original=%d", len(restored.requests()), len(h.srv.requests()))
+	}
+	if h.r.Agent.Ctx() != 32768 {
+		t.Errorf("ctx %d", h.r.Agent.Ctx())
+	}
 }
 
 func TestModelSwitchMovesTheConversation(t *testing.T) {

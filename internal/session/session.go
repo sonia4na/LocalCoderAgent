@@ -254,8 +254,15 @@ func title(msgs []llm.Message) string {
 	return "(empty)"
 }
 
-// Prune deletes the oldest sessions beyond keep, so the folder does not grow without bound.
+// Prune deletes unused (empty) sessions and the oldest ones beyond keep, so the folder does not grow
+// without bound. A session another lca has open cannot be deleted on Windows and is simply left.
 func (s *Store) Prune(keep int) {
+	files, _ := filepath.Glob(filepath.Join(s.Dir, "*.jsonl"))
+	for _, p := range files {
+		if _, msgs, err := load(p); err == nil && len(msgs) == 0 {
+			_ = os.Remove(p)
+		}
+	}
 	l := s.List()
 	for i := keep; i < len(l); i++ {
 		_ = os.Remove(s.file(l[i].ID))
