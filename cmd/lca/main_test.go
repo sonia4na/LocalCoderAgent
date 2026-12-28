@@ -1,6 +1,7 @@
 package main
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,6 +12,24 @@ import (
 	"github.com/sonia4na/LocalCoderAgent/internal/config"
 	"github.com/sonia4na/LocalCoderAgent/internal/engine"
 )
+
+func TestSetupConsent(t *testing.T) {
+	for _, tc := range []struct {
+		input string
+		full  bool
+		want  string
+	}{
+		{"", true, "no"},
+		{"typo\nn\n", true, "no"},
+		{"\r\n", true, "yes"},
+		{"full\n", true, "full"},
+		{"full\nno\n", false, "no"},
+	} {
+		if got := confirmChoice(strings.NewReader(tc.input), io.Discard, "Start?", true, tc.full); got != tc.want {
+			t.Errorf("input %q: got %q, want %q", tc.input, got, tc.want)
+		}
+	}
+}
 
 func TestNearCommand(t *testing.T) {
 	cmds := map[string]func([]string) error{"models": nil, "pull": nil, "doctor": nil, "engine": nil, "config": nil}

@@ -47,8 +47,12 @@ func (m Model) RemainingBytes(root string) int64 {
 			continue
 		}
 		have := int64(0)
-		if st, err := os.Stat(p + ".part"); err == nil {
-			have = st.Size()
+		// On Windows directory metadata can lag until the writer closes the file.
+		if part, err := os.Open(p + ".part"); err == nil {
+			if st, err := part.Stat(); err == nil {
+				have = st.Size()
+			}
+			part.Close()
 		}
 		n += max(f.Size-have, 0)
 	}

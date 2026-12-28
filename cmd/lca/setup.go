@@ -26,23 +26,40 @@ const slowLink = 10 * time.Minute
 
 // ask puts a yes/no question to the user; Enter takes the default.
 func ask(a *app, question string, def bool) bool {
+	return confirmChoice(os.Stdin, a.out, question, def, false) == "yes"
+}
+
+func confirmChoice(in io.Reader, out io.Writer, question string, def, allowFull bool) string {
 	hint := "[Y/n]"
-	if !def {
+	if allowFull {
+		hint = "[Y/n/full]"
+	} else if !def {
 		hint = "[y/N]"
 	}
-	fmt.Fprintf(a.out, "%s %s ", question, hint)
-	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
-	if err != nil && strings.TrimSpace(line) == "" {
-		fmt.Fprintln(a.out)
-		return def
+	r := bufio.NewReader(in)
+	for {
+		fmt.Fprintf(out, "%s %s ", question, hint)
+		line, err := r.ReadString('\n')
+		if err != nil {
+			fmt.Fprintln(out, "Input closed; skipped.")
+			return "no"
+		}
+		switch strings.ToLower(strings.TrimSpace(line)) {
+		case "y", "yes":
+			return "yes"
+		case "n", "no":
+			return "no"
+		case "full":
+			if allowFull {
+				return "full"
+			}
+		case "":
+			if def {
+				return "yes"
+			}
+			return "no"
+		}
 	}
-	switch strings.ToLower(strings.TrimSpace(line)) {
-	case "y", "yes":
-		return true
-	case "n", "no":
-		return false
-	}
-	return def
 }
 
 // measureLink downloads a few seconds of the model to learn the real download speed (bytes/second).
@@ -128,6 +145,19 @@ func firstRun(ctx context.Context, a *app, info hw.Info, cands []engine.Variant,
 		label("Engine", fmt.Sprintf("llama.cpp %s (%s), %s", engine.Build, cands[0].ID, humanBytes(cands[0].DownloadSize())))
 	}
 
+	starter, ok := catalog.Find("starter")
+	canStartSmall := ok && rec.Role != "starter" && rec.Role != "tiny" && fits(d, starter)
+	if canStartSmall {
+		label("Optional", fmt.Sprintf("On slow links, start with %s (extra %s) while %s downloads. Type full to skip the starter.", starter.Name, gibStr(starter.TotalGiB()), rec.Name))
+	}
+	if !yes {
+		switch confirmChoice(os.Stdin, w, "Check download speed and start setup?", true, canStartSmall) {
+		case "no":
+			return nil, errors.New("setup cancelled; no download started. Run lca to set up later")
+		case "full":
+			canStartSmall = false
+		}
+	}
 	rate, err := measureLink(ctx, a, rec)
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
@@ -141,12 +171,14 @@ func firstRun(ctx context.Context, a *app, info hw.Info, cands []engine.Variant,
 
 	target := rec
 	var later *catalog.Model
-	if starter, ok := catalog.Find("starter"); ok && starter.ID != rec.ID && eta > slowLink && rec.Role != "starter" && rec.Role != "tiny" && fits(d, starter) {
-		sEta := etaOf(starter.RemainingBytes(a.paths.Models), rate)
-		if yes || ask(a, fmt.Sprintf("Start now with %s (%s, about %s) and download %s in the background?", starter.Name, gibStr(starter.TotalGiB()), humanDuration(sEta), rec.Name), true) {
-			target = starter
-			later = &rec
+	if canStartSmall && eta > slowLink {
+		when := "verifying cached file"
+		if remaining := starter.RemainingBytes(a.paths.Models); remaining > 0 {
+			when = "about " + humanDuration(max(time.Second, etaOf(remaining, rate)))
 		}
+		label("First", fmt.Sprintf("%s (%s), then %s in the background", starter.Name, when, rec.Name))
+		target = starter
+		later = &rec
 	}
 
 	offerInstall(a, yes)

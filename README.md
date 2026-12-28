@@ -33,6 +33,9 @@ It is built for Windows first (Linux and macOS binaries build too, but are less 
 The first run looks at your computer (RAM, GPU, free disk), recommends a model, tells you how big the download is,
 and asks before fetching anything. It then downloads the pinned llama.cpp engine and the model once, checks their
 SHA-256 sums, and starts. After that it works with no internet at all.
+On slow links the default setup downloads a smaller starter first, then continues the larger download while
+you chat. Enter `full` at the setup prompt to download just the recommended model, or `n` to cancel.
+`lca -y` accepts the default downloads but does not change PATH.
 
 Windows may show a SmartScreen "unknown publisher" warning for a downloaded `lca.exe` (it is not code-signed):
 choose *More info → Run anyway*. The engine (`llama-server`) only listens on `127.0.0.1`, so Windows Firewall
