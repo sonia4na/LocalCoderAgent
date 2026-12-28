@@ -1,0 +1,250 @@
+[
+  {
+    "id": "qwen4-35b-a3b:UD-Q4_K_XL",
+    "family": "qwen4-35b-a3b",
+    "name": "Qwen4-35B-A3B",
+    "quant": "UD-Q4_K_XL",
+    "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+    "role": "flagship",
+    "auto": true,
+    "default": true,
+    "files": [
+      {
+        "path": "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+        "size": 24719106144,
+        "sha256": "df7f699db92f4950ec820c89925eb40d912ea6a4c3f0388610b37ffe8a9421e6"
+      },
+      {
+        "path": "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf",
+        "size": 11520258240,
+        "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+      }
+    ],
+    "resident_gib": 23.02,
+    "engram_gib": 10.73,
+    "ctx_native": 1048576,
+    "ctx_default": 131072,
+    "kv_kib_per_token": 20,
+    "moe": true,
+    "engram": true,
+    "mtp": true,
+    "notes": "Mixture-of-experts, about 3.8B parameters active per token. Shard 2 is the engram table and stays on disk/RAM."
+  },
+  {
+    "id": "qwen4-35b-a3b:UD-IQ4_XS",
+    "family": "qwen4-35b-a3b",
+    "name": "Qwen4-35B-A3B",
+    "quant": "UD-IQ4_XS",
+    "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+    "role": "flagship",
+    "auto": true,
+    "files": [
+      {
+        "path": "UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+        "size": 20516282464,
+        "sha256": "9ac1d6d207656af457571f7acd06896f0af1a71c40cd14ea1c99d2c1d2bd1832"
+      },
+      {
+        "path": "UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf",
+        "size": 11520258240,
+        "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+      }
+    ],
+    "resident_gib": 19.11,
+    "engram_gib": 10.73,
+    "ctx_native": 1048576,
+    "ctx_default": 131072,
+    "kv_kib_per_token": 20,
+    "moe": true,
+    "engram": true,
+    "mtp": true,
+    "notes": "Mixture-of-experts, about 3.8B parameters active per token. Shard 2 is the engram table and stays on disk/RAM."
+  },
+  {
+    "id": "qwen4-35b-a3b:UD-Q3_K_XL",
+    "family": "qwen4-35b-a3b",
+    "name": "Qwen4-35B-A3B",
+    "quant": "UD-Q3_K_XL",
+    "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+    "role": "flagship",
+    "auto": true,
+    "files": [
+      {
+        "path": "UD-Q3_K_XL/Qwen4-35B-A3B-UD-Q3_K_XL-00001-of-00002.gguf",
+        "size": 19360743520,
+        "sha256": "8f74f0d5a9dda914c5dc2046249002d529cdbb84155559514921779d68b61810"
+      },
+      {
+        "path": "UD-Q3_K_XL/Qwen4-35B-A3B-UD-Q3_K_XL-00002-of-00002.gguf",
+        "size": 11520258240,
+        "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+      }
+    ],
+    "resident_gib": 18.03,
+    "engram_gib": 10.73,
+    "ctx_native": 1048576,
+    "ctx_default": 131072,
+    "kv_kib_per_token": 20,
+    "moe": true,
+    "engram": true,
+    "mtp": true,
+    "notes": "Mixture-of-experts, about 3.8B parameters active per token. Shard 2 is the engram table and stays on disk/RAM."
+  },
+  {
+    "id": "qwen4-35b-a3b:UD-IQ3_XXS",
+    "family": "qwen4-35b-a3b",
+    "name": "Qwen4-35B-A3B",
+    "quant": "UD-IQ3_XXS",
+    "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+    "role": "flagship",
+    "auto": true,
+    "files": [
+      {
+        "path": "UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf",
+        "size": 17214963808,
+        "sha256": "baf836c679dd4613b4a91948a70e9aa7ca7ce4f5195083f9e46b60b6c0cd9f30"
+      },
+      {
+        "path": "UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00002-of-00002.gguf",
+        "size": 11520258240,
+        "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+      }
+    ],
+    "resident_gib": 16.03,
+    "engram_gib": 10.73,
+    "ctx_native": 1048576,
+    "ctx_default": 131072,
+    "kv_kib_per_token": 20,
+    "moe": true,
+    "engram": true,
+    "mtp": true,
+    "notes": "Mixture-of-experts, about 3.8B parameters active per token. Shard 2 is the engram table and stays on disk/RAM."
+  },
+  {
+    "id": "qwen4-35b-a3b:UD-Q6_K",
+    "family": "qwen4-35b-a3b",
+    "name": "Qwen4-35B-A3B",
+    "quant": "UD-Q6_K",
+    "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+    "role": "flagship",
+    "auto": false,
+    "files": [
+      {
+        "path": "UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00001-of-00002.gguf",
+        "size": 29186981984,
+        "sha256": "7a514ffeccea084e8e3713aac9b63f0df1d14c39b2aa806b845ae2645d4d550a"
+      },
+      {
+        "path": "UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00002-of-00002.gguf",
+        "size": 21760487616,
+        "sha256": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e"
+      }
+    ],
+    "resident_gib": 27.18,
+    "engram_gib": 20.27,
+    "ctx_native": 1048576,
+    "ctx_default": 131072,
+    "kv_kib_per_token": 20,
+    "moe": true,
+    "engram": true,
+    "mtp": true,
+    "notes": "Mixture-of-experts, about 3.8B parameters active per token. Shard 2 is the engram table and stays on disk/RAM."
+  },
+  {
+    "id": "qwen4-35b-a3b:UD-IQ2_XXS",
+    "family": "qwen4-35b-a3b",
+    "name": "Qwen4-35B-A3B",
+    "quant": "UD-IQ2_XXS",
+    "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+    "role": "flagship",
+    "auto": false,
+    "files": [
+      {
+        "path": "UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+        "size": 11876524128,
+        "sha256": "a3279790ac5ed52479275f9d7877f473f98261620541184d51a46d4414e2cc3b"
+      },
+      {
+        "path": "UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00002-of-00002.gguf",
+        "size": 11520258240,
+        "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+      }
+    ],
+    "resident_gib": 11.06,
+    "engram_gib": 10.73,
+    "ctx_native": 1048576,
+    "ctx_default": 131072,
+    "kv_kib_per_token": 20,
+    "moe": true,
+    "engram": true,
+    "mtp": true,
+    "notes": "Mixture-of-experts, about 3.8B parameters active per token. Shard 2 is the engram table and stays on disk/RAM."
+  },
+  {
+    "id": "qwen3.5-9b:UD-Q4_K_XL",
+    "family": "qwen3.5-9b",
+    "name": "Qwen3.5-9B",
+    "quant": "UD-Q4_K_XL",
+    "repo": "unsloth/Qwen3.5-9B-GGUF",
+    "role": "mid",
+    "auto": true,
+    "default": true,
+    "files": [
+      {
+        "path": "Qwen3.5-9B-UD-Q4_K_XL.gguf",
+        "size": 5966095584,
+        "sha256": "6f5d30666c2d8ae16a306e616d95341dcf3cc46810df84d7e6f5a7d1e4c1b293"
+      }
+    ],
+    "resident_gib": 5.56,
+    "ctx_native": 262144,
+    "ctx_default": 65536,
+    "kv_kib_per_token": 24,
+    "notes": "Dense model for computers with limited memory."
+  },
+  {
+    "id": "qwen3.5-4b:UD-Q4_K_XL",
+    "family": "qwen3.5-4b",
+    "name": "Qwen3.5-4B",
+    "quant": "UD-Q4_K_XL",
+    "repo": "unsloth/Qwen3.5-4B-GGUF",
+    "role": "starter",
+    "auto": true,
+    "default": true,
+    "files": [
+      {
+        "path": "Qwen3.5-4B-UD-Q4_K_XL.gguf",
+        "size": 2912109728,
+        "sha256": "b252c5610a42ca82d20fe2a12813e9d069eed89292907e26c783eeb0bc961bc7"
+      }
+    ],
+    "resident_gib": 2.71,
+    "ctx_native": 262144,
+    "ctx_default": 65536,
+    "kv_kib_per_token": 16,
+    "verified": true,
+    "notes": "Small and quick; used first while a larger model downloads."
+  },
+  {
+    "id": "qwen3.5-2b:UD-Q4_K_XL",
+    "family": "qwen3.5-2b",
+    "name": "Qwen3.5-2B",
+    "quant": "UD-Q4_K_XL",
+    "repo": "unsloth/Qwen3.5-2B-GGUF",
+    "role": "tiny",
+    "auto": true,
+    "default": true,
+    "files": [
+      {
+        "path": "Qwen3.5-2B-UD-Q4_K_XL.gguf",
+        "size": 1339752704,
+        "sha256": "0af96165ea615bea39a04118d63f0b6d35908aea850ee4a51aa6151d851b8b35"
+      }
+    ],
+    "resident_gib": 1.25,
+    "ctx_native": 262144,
+    "ctx_default": 32768,
+    "kv_kib_per_token": 12,
+    "notes": "Last resort for very small computers; expect simple edits only."
+  }
+]

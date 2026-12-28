@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/sonia4na/LocalCoderAgent/internal/catalog"
 	"github.com/sonia4na/LocalCoderAgent/internal/config"
 	"github.com/sonia4na/LocalCoderAgent/internal/engine"
 	"github.com/sonia4na/LocalCoderAgent/internal/hw"
@@ -29,6 +30,11 @@ Usage:
 
 Setup and maintenance:
   lca doctor                  show hardware, engine and model status
+  lca models                  list models and what is recommended for this computer
+  lca pull [model]            download a model (default: the recommended one)
+  lca use <model|auto>        choose which model to run
+  lca import <file|folder>    add a GGUF you downloaded elsewhere
+  lca rm <model>              delete a downloaded model
   lca engine [status|install] manage the local inference engine
   lca config [get|set|list]   view or change settings
   lca version
@@ -51,6 +57,11 @@ func run(args []string) int {
 		"doctor":  cmdDoctor,
 		"config":  cmdConfig,
 		"engine":  cmdEngine,
+		"models":  cmdModels,
+		"pull":    cmdPull,
+		"rm":      cmdRm,
+		"use":     cmdUse,
+		"import":  cmdImport,
 	}
 	if len(args) > 0 {
 		switch args[0] {
@@ -81,14 +92,14 @@ func cmdConfig(args []string) error {
 	fs := flag.NewFlagSet("config", flag.ContinueOnError)
 	c := &common{}
 	c.register(fs)
-	if err := fs.Parse(args); err != nil {
+	rest, err := parseArgs(fs, args)
+	if err != nil {
 		return err
 	}
 	a, err := newApp(c, fs, false)
 	if err != nil {
 		return err
 	}
-	rest := fs.Args()
 	if len(rest) == 0 || rest[0] == "list" {
 		for _, k := range config.Keys() {
 			v, _ := config.Get(a.cfg, k)
@@ -125,7 +136,7 @@ func cmdDoctor(args []string) error {
 	fs := flag.NewFlagSet("doctor", flag.ContinueOnError)
 	c := &common{}
 	c.register(fs)
-	if err := fs.Parse(args); err != nil {
+	if _, err := parseArgs(fs, args); err != nil {
 		return err
 	}
 	a, err := newApp(c, fs, false)
@@ -178,6 +189,23 @@ func cmdDoctor(args []string) error {
 		row(w, "Installed", "no")
 		row(w, "Will install", fmt.Sprintf("%s (%s download) on first run", cands[0].ID, humanBytes(cands[0].DownloadSize())))
 	}
+	fmt.Fprintln(w)
+	section(w, "Model")
+	if d, err := recommend(a, info); err == nil {
+		row(w, "Recommended", fmt.Sprintf("%s, %dK context", d.Model.Label(), d.Ctx/1024))
+		row(w, "Memory budget", fmt.Sprintf("%.1f GiB (%.1f RAM + %.1f GPU, %.1f reserved)", d.Budget.UsableGiB, d.Budget.RAMGiB, d.Budget.VRAMGiB, d.Budget.ReserveGiB))
+		for _, n := range d.Notes {
+			row(w, "Note", n)
+		}
+	}
+	var have []string
+	for _, m := range catalog.Installed(a.paths.Models) {
+		have = append(have, m.ID)
+	}
+	if len(have) == 0 {
+		have = []string{"none yet (run: lca pull)"}
+	}
+	row(w, "Installed", strings.Join(have, ", "))
 	fmt.Fprintln(w)
 	section(w, "Settings")
 	for _, k := range config.Keys() {
