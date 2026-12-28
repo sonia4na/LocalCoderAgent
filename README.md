@@ -146,7 +146,11 @@ checks, not a general quality score: a different but valid implementation can fa
 
 ## Offline, portable and bundled
 
-- `--offline` (or `lca config set offline true`) refuses every network request, so nothing can be downloaded by accident.
+- `--offline` (or `lca config set offline true`) prevents lca from downloading anything. Inference uses loopback.
+  Shell commands still run with your account's normal permissions and network access, so review approvals.
+- `lca doctor --audit [--model starter]` runs a short offline inference with installed files and checks four TCP
+  snapshots for lca and its engine. It fails on a non-local endpoint or an inconclusive sample. It uses Windows
+  `netstat` or `lsof` on Linux/macOS. Sampling cannot rule out short connections between checks or detect UDP.
 - **Portable:** create an empty file `lca.portable` next to `lca.exe` and all data lives in a `data\` folder beside it.
 - **Bundle for another computer:**
 

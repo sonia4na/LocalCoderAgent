@@ -30,7 +30,7 @@ Usage:
   lca -p "explain main.go"    run once, print the answer, exit (also: type log.txt | lca -p "why?")
 
 Setup and maintenance:
-  lca doctor                  show hardware, engine and model status
+  lca doctor [--audit]        show status; optionally check offline inference and local TCP sockets
   lca models                  list models and what is recommended for this computer
   lca pull [model]            download a model (default: the recommended one)
   lca use <model|auto>        choose which model to run
@@ -190,13 +190,15 @@ func cmdDoctor(args []string) error {
 	fs := flag.NewFlagSet("doctor", flag.ContinueOnError)
 	c := &common{}
 	c.register(fs)
+	audit := fs.Bool("audit", false, "run a local inference and sample lca and engine TCP sockets")
 	if _, err := parseArgs(fs, args); err != nil {
 		return err
 	}
-	a, err := newApp(c, fs, false)
+	a, err := newApp(c, fs, *audit)
 	if err != nil {
 		return err
 	}
+	defer a.close()
 	info := hw.Probe(context.Background())
 	w := a.out
 	fmt.Fprintf(w, "lca %s doctor\n\n", version)
@@ -265,6 +267,9 @@ func cmdDoctor(args []string) error {
 	for _, k := range config.Keys() {
 		v, _ := config.Get(a.cfg, k)
 		row(w, k, v)
+	}
+	if *audit {
+		return auditOffline(a)
 	}
 	return nil
 }
