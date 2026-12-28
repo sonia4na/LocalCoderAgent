@@ -103,10 +103,15 @@ func (s *Server) PID() int {
 // Stop terminates the engine and waits briefly for it to exit.
 func (s *Server) Stop() {
 	s.once.Do(func() {
-		proc.Kill(s.cmd)
 		select {
 		case <-s.exited:
-		case <-time.After(5 * time.Second):
+			// A crashed engine's PID may already belong to another process.
+		default:
+			proc.Kill(s.cmd)
+			select {
+			case <-s.exited:
+			case <-time.After(5 * time.Second):
+			}
 		}
 		if s.logf != nil {
 			s.logf.Close()

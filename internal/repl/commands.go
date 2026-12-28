@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sonia4na/LocalCoderAgent/internal/catalog"
 	"github.com/sonia4na/LocalCoderAgent/internal/llm"
 	"github.com/sonia4na/LocalCoderAgent/internal/perm"
 	"github.com/sonia4na/LocalCoderAgent/internal/session"
@@ -174,9 +175,11 @@ func cmdModel(r *REPL, ctx context.Context, arg string) bool {
 		return false
 	}
 	var target *ModelEntry
+	resolved, ok := catalog.Find(arg)
 	for i := range models {
-		if strings.EqualFold(models[i].ID, arg) {
+		if strings.EqualFold(models[i].ID, arg) || (ok && models[i].ID == resolved.ID) {
 			target = &models[i]
+			break
 		}
 	}
 	if target == nil {
@@ -319,6 +322,9 @@ func cmdCompact(r *REPL, ctx context.Context, _ string) bool {
 	}
 	var err error
 	r.running(ctx, func(tctx context.Context) {
+		if err = r.ensureEngine(tctx); err != nil {
+			return
+		}
 		stop := r.Con.Busy("compacting the conversation…")
 		defer stop()
 		err = r.Agent.Compact(tctx)

@@ -44,6 +44,8 @@ type ModelEntry struct {
 type Backend interface {
 	Models() []ModelEntry
 	Switch(ctx context.Context, id string) (Engine, error)
+	Stopped() bool
+	Restart(ctx context.Context) (Engine, error)
 }
 
 // Options wires a session together. Agent, Env, Tools, Policy, Con and In are required.
@@ -296,6 +298,23 @@ func (r *REPL) lastSeq() int {
 	return sum.Seq
 }
 
+// Restart only before a new request. Replaying a failed turn could repeat a command or edit.
+func (r *REPL) ensureEngine(ctx context.Context) error {
+	if r.Backend == nil || !r.Backend.Stopped() {
+		return nil
+	}
+	r.say(r.Con.Style().Yellow("  The engine stopped. Reloading " + r.Label + "..."))
+	stop := r.Con.Busy("restarting the engine")
+	defer stop()
+	eng, err := r.Backend.Restart(ctx)
+	if err != nil {
+		return fmt.Errorf("could not restart the engine: %w", err)
+	}
+	r.Agent.SetEngine(eng.Client, eng.Ctx)
+	r.Label, r.Ctx = eng.Label, eng.Ctx
+	return nil
+}
+
 // send gives a request to the agent and shows how it went.
 func (r *REPL) send(ctx context.Context, line string) {
 	st := r.Con.Style()
@@ -306,12 +325,15 @@ func (r *REPL) send(ctx context.Context, line string) {
 	before := r.lastSeq()
 	var err error
 	r.running(ctx, func(tctx context.Context) {
+		if err = r.ensureEngine(tctx); err != nil {
+			return
+		}
 		r.Con.BeginTurn()
 		_, err = r.Agent.Run(tctx, text)
 	})
 	r.Con.Idle()
 	switch {
-	case errors.Is(err, agent.ErrInterrupted):
+	case errors.Is(err, agent.ErrInterrupted), errors.Is(err, context.Canceled):
 		r.say(st.Dim("  Stopped. Changes already made are kept; /undo reverts them."))
 	case err != nil:
 		r.say(st.Red("  ✗ " + describe(err)))
@@ -362,7 +384,7 @@ func describe(err error) string {
 	low := strings.ToLower(msg)
 	if strings.Contains(low, "connection refused") || strings.Contains(low, "actively refused") ||
 		strings.Contains(low, "forcibly closed") || strings.Contains(low, "unexpected eof") {
-		return "The model engine stopped responding (it may have crashed). Restart lca; `lca -c` continues this conversation. Details: `lca doctor`."
+		return "The model engine stopped responding. In an interactive session the next message reloads an exited engine. Check changes before retrying."
 	}
 	return msg
 }

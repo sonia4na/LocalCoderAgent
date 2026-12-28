@@ -136,14 +136,26 @@ func (h *host) stop() {
 	}
 }
 
-// exited is closed when the engine process dies on its own.
-func (h *host) exited() <-chan struct{} {
+func (h *host) Stopped() bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.srv == nil {
-		return nil
+		return true
 	}
-	return h.srv.Exited()
+	select {
+	case <-h.srv.Exited():
+		return true
+	default:
+		return false
+	}
+}
+
+func (h *host) Restart(ctx context.Context) (repl.Engine, error) {
+	h.mu.Lock()
+	m, size := h.model, h.ctx
+	h.mu.Unlock()
+	h.stop()
+	return h.start(ctx, m, size, nil, nil)
 }
 
 func (h *host) current() catalog.Model {

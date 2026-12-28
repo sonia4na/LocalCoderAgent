@@ -325,6 +325,38 @@ type fakeBackend struct {
 	engine  Engine
 	switchd string
 	failure error
+	stopped bool
+}
+
+func (f *fakeBackend) Stopped() bool { return f.stopped }
+
+func (f *fakeBackend) Restart(context.Context) (Engine, error) {
+	f.stopped = f.failure != nil
+	return f.engine, f.failure
+}
+
+func TestReloadOnNextRequestPreservesHistoryWithoutReplaying(t *testing.T) {
+	h := newHarness(t, "second\n", perm.ModeAsk, step{text: "first answer"})
+	h.r.send(t.Context(), "first")
+	restarted := newServer(t, step{text: "second answer"})
+	h.r.Backend = &fakeBackend{stopped: true, engine: Engine{Client: restarted.client(), Ctx: 8192, Label: "reloaded"}}
+	out := h.run()
+	has(t, out, "Reloading", "second answer")
+	if len(h.srv.requests()) != 1 || len(restarted.requests()) != 1 || restarted.lastUser(0) != "second" {
+		t.Fatal("a request was lost or replayed")
+	}
+	if !strings.Contains(fmt.Sprint(restarted.requests()[0]["messages"]), "first answer") || h.r.Agent.Ctx() != 8192 {
+		t.Fatal("context was not carried over to the restarted engine")
+	}
+}
+
+func TestFailedRestartDoesNotSendRequest(t *testing.T) {
+	h := newHarness(t, "hello\n", perm.ModeAsk)
+	h.r.Backend = &fakeBackend{stopped: true, failure: errors.New("out of memory")}
+	has(t, h.run(), "could not restart", "out of memory")
+	if len(h.srv.requests()) != 0 || len(h.r.Agent.History()) != 0 {
+		t.Fatal("request sent or added to history despite failed restart")
+	}
 }
 
 func (f *fakeBackend) Models() []ModelEntry {

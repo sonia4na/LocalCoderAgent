@@ -66,7 +66,7 @@ In a session:
 | Slash command | What it does |
 |---|---|
 | `/help` | list the commands |
-| `/model [id]` | show installed models, or switch (the conversation carries over) |
+| `/model [id]` | show installed models, or switch with e.g. `/model starter` (the conversation carries over) |
 | `/effort [off\|low\|high\|xhigh]` | how long the model thinks before answering |
 | `/mode [ask\|edit\|yolo]` | what the agent may do without asking |
 | `/undo` | revert the files the agent changed in its last turn (never overwrites edits you made afterwards) |
@@ -187,6 +187,8 @@ Where things live (Windows): data in `%LOCALAPPDATA%\LocalCoderAgent` (`engine\`
 
 - `lca doctor` prints your hardware, where data is stored, the engine and device it will use, the recommended and
   installed models, and your settings.
+- **The engine exited:** your next interactive request reloads the model with the conversation intact. A turn
+  that stopped partway through is never replayed automatically. Check `/diff` before retrying.
 - **It runs on the CPU, or is slow:** the GPU may be too small or busy. Check `lca doctor`, close other GPU
   programs, try `--engine vulkan` or `--engine cuda`, or a smaller model (`lca use qwen3.5-9b`).
 - **Antivirus quarantines `llama-server.exe`:** it is an unsigned open-source binary; add the `engine\` folder of
