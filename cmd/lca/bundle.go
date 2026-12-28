@@ -50,7 +50,7 @@ func cmdBundle(args []string) error {
 	if len(pos) > 1 {
 		return errors.New("usage: lca bundle [model] [--out DIR] [--zip]")
 	}
-	m, err := bundleModel(a, pos)
+	m, err := installedModel(a, pos)
 	if err != nil {
 		return err
 	}
@@ -132,8 +132,8 @@ func cmdBundle(args []string) error {
 	return nil
 }
 
-// bundleModel picks the model to bundle: the one named, otherwise the one lca would run now.
-func bundleModel(a *app, pos []string) (catalog.Model, error) {
+// installedModel picks the model named, otherwise the one lca would run now.
+func installedModel(a *app, pos []string) (catalog.Model, error) {
 	spec := strings.TrimSpace(a.cfg.Model)
 	if len(pos) == 1 {
 		spec = pos[0]

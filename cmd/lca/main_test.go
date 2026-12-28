@@ -8,6 +8,8 @@ import (
 	"unicode/utf16"
 
 	"github.com/sonia4na/LocalCoderAgent/internal/catalog"
+	"github.com/sonia4na/LocalCoderAgent/internal/config"
+	"github.com/sonia4na/LocalCoderAgent/internal/engine"
 )
 
 func TestNearCommand(t *testing.T) {
@@ -40,6 +42,40 @@ func TestDecodeText(t *testing.T) {
 
 func testModel() catalog.Model {
 	return catalog.Model{ID: "fam:q", Family: "fam", Name: "Fam", Quant: "q", Files: []catalog.File{{Path: "x/a.gguf", Size: 1000}}}
+}
+
+func TestBenchmarkFlagsExcludePrivateArguments(t *testing.T) {
+	args := engine.BuildArgs(engine.Options{ModelPath: "private model.gguf", APIKey: "private-key", Port: 12345, Ctx: 8192, Spec: "ngram"})
+	got := strings.Join(visibleArgs(args), " ")
+	for _, private := range []string{"private", "127.0.0.1", "12345", "--api-key"} {
+		if strings.Contains(got, private) {
+			t.Errorf("leaked %s in benchmark flags", private)
+		}
+	}
+	if !strings.Contains(got, "-c 8192") || !strings.Contains(got, "--spec-type ngram-mod") {
+		t.Errorf("missing tuning flags: %s", got)
+	}
+}
+
+func TestTuningIsScopedAndExplicitSpecWins(t *testing.T) {
+	a := &app{cfg: config.Defaults()}
+	a.paths.Cache = t.TempDir()
+	h := host{a: a, exe: "cuda"}
+	m := testModel()
+	if err := os.WriteFile(h.tuningPath(m, 8192), []byte("ngram\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if h.spec(m, 8192) != "ngram" || h.spec(m, 4096) != "none" {
+		t.Fatal("tuning must only apply to the measured context")
+	}
+	a.cfg.Spec = "none"
+	if h.spec(m, 8192) != "none" {
+		t.Fatal("explicit spec ignored")
+	}
+	a.cfg.Spec, h.exe = "auto", "cpu"
+	if h.spec(m, 8192) != "none" {
+		t.Fatal("tuning carried over to another engine")
+	}
 }
 
 func TestBackgroundNotices(t *testing.T) {

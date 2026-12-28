@@ -92,6 +92,14 @@ type Server struct {
 // Exited is closed when the process ends.
 func (s *Server) Exited() <-chan struct{} { return s.exited }
 
+// PID is the process id of the engine.
+func (s *Server) PID() int {
+	if s.cmd == nil || s.cmd.Process == nil {
+		return 0
+	}
+	return s.cmd.Process.Pid
+}
+
 // Stop terminates the engine and waits briefly for it to exit.
 func (s *Server) Stop() {
 	s.once.Do(func() {

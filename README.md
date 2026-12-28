@@ -124,6 +124,18 @@ Aliases: `flagship` / `qwen4`, `starter` / `small`. The context window is sized 
 that is free (`--ctx N` overrides). `lca engine status` shows which engine builds are installed and which one is
 preferred; `lca doctor` shows the device that will be used. `--engine cuda|vulkan|cpu` forces one.
 
+### Measure speed on your machine
+
+`lca bench [model]` uses only installed files. It measures load time, prompt processing, time to first token,
+follow-up cache reuse, new code and rewrite speed, and memory where available. Results go to `logs\bench.jsonl`.
+For a short run, use `lca bench starter --runs 1 --decode 128`. `--prompt 8192` tests a longer prompt.
+
+`lca bench [model] --tune` compares normal decoding with n-gram speculation and, on supported models, MTP.
+It loads one model at a time, with a 15-second break between runs. This can keep the GPU busy; Ctrl+C stops it.
+It saves a local choice for this model, engine, hardware and context size. Speculation must beat the baseline by
+at least 5% for equal amounts of writing and rewriting. Use `--spec none|ngram|mtp` instead to measure just one
+mode without changing the saved choice.
+
 ## Offline, portable and bundled
 
 - `--offline` (or `lca config set offline true`) refuses every network request, so nothing can be downloaded by accident.
@@ -149,6 +161,7 @@ variables, then a project `.lca\config.json`, then your user config, then defaul
 | `engine` | `auto`, `cuda`, `vulkan`, `cpu` | `auto` |
 | `ctx` | context tokens (`0` = automatic) | `0` |
 | `effort` | `off`, `low`, `high`, `xhigh` | `high` |
+| `spec` | speculative decoding: `auto` uses local tuning, `none` disables it, `ngram` or `mtp` forces a mode where supported | `auto` |
 | `mode` | `ask`, `edit`, `yolo` | `ask` |
 | `max_tool_calls` | cap on tool calls per request | `60` |
 | `offline` | refuse network access | `false` |

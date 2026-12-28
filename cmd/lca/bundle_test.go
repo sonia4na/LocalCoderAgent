@@ -43,7 +43,7 @@ func fakeInstall(t *testing.T) (*app, string) {
 
 func TestBundleContentsAndPortableRoundTrip(t *testing.T) {
 	a, exe := fakeInstall(t)
-	m, err := bundleModel(a, []string{"file:mymodel.gguf"})
+	m, err := installedModel(a, []string{"file:mymodel.gguf"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,12 +133,12 @@ func TestBundleContentsAndPortableRoundTrip(t *testing.T) {
 
 func TestBundleNeedsAnInstalledEngineAndModel(t *testing.T) {
 	a, exe := fakeInstall(t)
-	m, _ := bundleModel(a, []string{"file:mymodel.gguf"})
+	m, _ := installedModel(a, []string{"file:mymodel.gguf"})
 	os.RemoveAll(a.paths.Engine)
 	if _, _, err := collectBundle(a, m, exe); err == nil || !strings.Contains(err.Error(), "no engine") {
 		t.Fatalf("want a 'no engine' error, got %v", err)
 	}
-	if _, err := bundleModel(a, []string{"qwen3.5-2b"}); err == nil || !strings.Contains(err.Error(), "lca pull") {
+	if _, err := installedModel(a, []string{"qwen3.5-2b"}); err == nil || !strings.Contains(err.Error(), "lca pull") {
 		t.Fatalf("a model that is not downloaded must say how to get it, got %v", err)
 	}
 }

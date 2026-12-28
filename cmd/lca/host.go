@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -23,11 +25,14 @@ type host struct {
 	info   hw.Info
 	exe    string
 	device string
+	gpu    hw.EngineDevice
 
 	mu    sync.Mutex
 	srv   *engine.Server
 	model catalog.Model
 	ctx   int
+
+	extra []string // additional llama-server arguments (set by `lca bench` for tuning experiments)
 }
 
 func newHost(ctx context.Context, a *app, info hw.Info, exe string) (*host, error) {
@@ -35,8 +40,23 @@ func newHost(ctx context.Context, a *app, info hw.Info, exe string) (*host, erro
 	if err != nil {
 		return nil, fmt.Errorf("the engine cannot list its devices: %w", err)
 	}
-	dev, _ := engine.PickDevice(devs)
-	return &host{a: a, info: info, exe: exe, device: dev}, nil
+	dev, gpu := engine.PickDevice(devs)
+	return &host{a: a, info: info, exe: exe, device: dev, gpu: gpu}, nil
+}
+
+// Diagnostics must never start a download, even when the user's session is online.
+func localHost(ctx context.Context, a *app) (*host, error) {
+	a.cfg.Offline = true
+	info := hw.Probe(ctx)
+	cands, err := engine.Candidates(info, a.cfg.Engine)
+	if err != nil {
+		return nil, err
+	}
+	exe, err := prepareEngine(ctx, a, info, cands, false)
+	if err != nil {
+		return nil, err
+	}
+	return newHost(ctx, a, info, exe)
 }
 
 // fitCtx is the largest context (at most want) whose estimated memory use fits this computer.
@@ -52,12 +72,33 @@ func (h *host) fitCtx(m catalog.Model, want int) int {
 	return ctx
 }
 
-func (h *host) spec(m catalog.Model) string {
-	// Speculative decoding stays off until it has been measured on the model (see `lca bench`).
-	if s := h.a.cfg.Spec; s == "mtp" || s == "ngram" {
-		return s
+func (h *host) tuningPath(m catalog.Model, ctx int) string {
+	key := fmt.Sprintf("%s\n%s\n%s\n%s\n%s\n%s\n%d", engine.Build, h.exe, h.info.CPUName, h.gpu.Name, m.ID, m.Path, ctx)
+	return filepath.Join(h.a.paths.Cache, fmt.Sprintf("tuned-%x.txt", sha256.Sum256([]byte(key))))
+}
+
+func (h *host) spec(m catalog.Model, ctx int) string {
+	s := h.a.cfg.Spec
+	if s == "auto" {
+		path := h.tuningPath(m, ctx)
+		data, err := os.ReadFile(path)
+		switch {
+		case errors.Is(err, os.ErrNotExist):
+			return "none"
+		case err != nil:
+			fmt.Fprintln(h.a.errw, "warning: cannot read tuning result:", err)
+			return "none"
+		}
+		s = strings.TrimSpace(string(data))
+		if s != "none" && s != "ngram" && s != "mtp" {
+			fmt.Fprintln(h.a.errw, "warning: invalid tuning result in", path)
+			return "none"
+		}
 	}
-	return "none"
+	if s == "mtp" && !m.MTP {
+		return "none"
+	}
+	return s
 }
 
 // start launches the engine for a model. tick is called about once a second while it loads and notice
@@ -67,8 +108,9 @@ func (h *host) start(ctx context.Context, m catalog.Model, want int, tick func(t
 		ModelPath: m.MainPath(h.a.paths.Models),
 		Device:    h.device,
 		Ctx:       want,
-		Spec:      h.spec(m),
+		Spec:      h.spec(m, want),
 		Caps:      engine.Caps{MoE: m.MoE, Engram: m.Engram, MTP: m.MTP},
+		Extra:     h.extra,
 	}
 	srv, used, err := engine.StartWithFallback(ctx, h.exe, opts, filepath.Join(h.a.paths.Logs, "engine.log"), tick, notice)
 	if err != nil {
