@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sonia4na/LocalCoderAgent"
 	"github.com/sonia4na/LocalCoderAgent/internal/catalog"
 	"github.com/sonia4na/LocalCoderAgent/internal/dl"
 	"github.com/sonia4na/LocalCoderAgent/internal/engine"
@@ -94,31 +95,43 @@ func cmdBundle(args []string) error {
 			"Delete it to make lca use the normal per-user folders again.\n"),
 		"README.txt": []byte(bundleReadme(m, *asZip)),
 	}
+	for _, name := range []string{"LICENSE", "THIRD_PARTY.md"} {
+		extra[name], err = notices.Files.ReadFile(name)
+		if err != nil {
+			return err
+		}
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	partial := dest + ".partial"
-	os.RemoveAll(partial)
+	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+		return err
+	}
 	var sink bundleSink
 	if *asZip {
 		sink, err = newZipSink(partial, name)
 	} else {
 		sink, err = newDirSink(partial)
 	}
+	if errors.Is(err, os.ErrExist) {
+		return fmt.Errorf("%s already exists; check for an unfinished bundle or choose a new --out path", partial)
+	}
 	if err != nil {
 		return err
 	}
 	if err := writeBundle(ctx, sink, items, extra, total, a.progress()); err != nil {
 		sink.abort()
-		os.RemoveAll(partial)
+		if cleanupErr := os.RemoveAll(partial); cleanupErr != nil {
+			return errors.Join(err, cleanupErr)
+		}
 		if errors.Is(err, context.Canceled) {
 			return errors.New("cancelled; nothing was left behind")
 		}
 		return err
 	}
 	if err := sink.close(); err != nil {
-		os.RemoveAll(partial)
-		return err
+		return errors.Join(err, os.RemoveAll(partial))
 	}
 	if err := os.Rename(partial, dest); err != nil {
 		return err
@@ -305,7 +318,7 @@ code-signed): choose More info, then Run anyway.
 }
 
 type bundleSink interface {
-	file(rel, src string, mode fs.FileMode, count func(int64)) error
+	file(rel, src string, mode fs.FileMode, count func(int64) error) error
 	data(rel string, b []byte) error
 	close() error
 	abort()
@@ -314,13 +327,14 @@ type bundleSink interface {
 func writeBundle(ctx context.Context, sink bundleSink, items []bundleItem, extra map[string][]byte, total int64, pp *progressPrinter) error {
 	var done int64
 	start := time.Now()
-	report := func(n int64) {
+	report := func(n int64) error {
 		done += n
 		rate := 0.0
 		if el := time.Since(start).Seconds(); el > 0 {
 			rate = float64(done) / el
 		}
 		pp.bytes("Bundling", dl.Progress{Done: done, Total: total, Rate: rate})
+		return ctx.Err()
 	}
 	for _, it := range items {
 		if err := ctx.Err(); err != nil {
@@ -347,7 +361,7 @@ func writeBundle(ctx context.Context, sink bundleSink, items []bundleItem, extra
 }
 
 // countingCopy copies src to w and reports the bytes as they go.
-func countingCopy(w io.Writer, src string, count func(int64)) error {
+func countingCopy(w io.Writer, src string, count func(int64) error) error {
 	in, err := os.Open(src)
 	if err != nil {
 		return err
@@ -360,7 +374,9 @@ func countingCopy(w io.Writer, src string, count func(int64)) error {
 			if _, werr := w.Write(buf[:n]); werr != nil {
 				return werr
 			}
-			count(int64(n))
+			if err := count(int64(n)); err != nil {
+				return err
+			}
 		}
 		if err == io.EOF {
 			return nil
@@ -374,10 +390,10 @@ func countingCopy(w io.Writer, src string, count func(int64)) error {
 type dirSink struct{ root string }
 
 func newDirSink(root string) (*dirSink, error) {
-	return &dirSink{root: root}, os.MkdirAll(root, 0o755)
+	return &dirSink{root: root}, os.Mkdir(root, 0o755)
 }
 
-func (d *dirSink) file(rel, src string, mode fs.FileMode, count func(int64)) error {
+func (d *dirSink) file(rel, src string, mode fs.FileMode, count func(int64) error) error {
 	dest := filepath.Join(d.root, filepath.FromSlash(rel))
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
 		return err
@@ -413,7 +429,7 @@ type zipSink struct {
 }
 
 func newZipSink(path, root string) (*zipSink, error) {
-	f, err := os.Create(path)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 	if err != nil {
 		return nil, err
 	}
@@ -426,7 +442,7 @@ func (z *zipSink) header(rel string, mode fs.FileMode) *zip.FileHeader {
 	return h
 }
 
-func (z *zipSink) file(rel, src string, mode fs.FileMode, count func(int64)) error {
+func (z *zipSink) file(rel, src string, mode fs.FileMode, count func(int64) error) error {
 	w, err := z.zw.CreateHeader(z.header(rel, mode))
 	if err != nil {
 		return err

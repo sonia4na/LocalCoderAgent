@@ -3,6 +3,7 @@ package main
 import (
 	"archive/zip"
 	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -140,5 +141,48 @@ func TestBundleNeedsAnInstalledEngineAndModel(t *testing.T) {
 	}
 	if _, err := installedModel(a, []string{"qwen3.5-2b"}); err == nil || !strings.Contains(err.Error(), "lca pull") {
 		t.Fatalf("a model that is not downloaded must say how to get it, got %v", err)
+	}
+}
+
+func TestBundleLeavesExistingPartialAlone(t *testing.T) {
+	a, _ := fakeInstall(t)
+	t.Setenv("LCA_HOME", a.paths.Home)
+	t.Setenv("LCA_MODELS_DIR", a.paths.Models)
+	for _, zip := range []bool{false, true} {
+		out := filepath.Join(t.TempDir(), "my-bundle")
+		args := []string{"file:mymodel.gguf", "--out", out}
+		sentinel := out + ".partial"
+		if zip {
+			args = append(args, "--zip")
+		} else {
+			if err := os.Mkdir(sentinel, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			sentinel = filepath.Join(sentinel, "file")
+		}
+		if err := os.WriteFile(sentinel, []byte("keep"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := cmdBundle(args); err == nil || !strings.Contains(err.Error(), "already exists") {
+			t.Fatalf("expected a conflict, got %v", err)
+		}
+		if got, err := os.ReadFile(sentinel); err != nil || string(got) != "keep" {
+			t.Fatalf("existing partial was lost: %q, %v", got, err)
+		}
+	}
+}
+
+func TestBundleCancelsWithinLargeFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "weights")
+	if err := os.WriteFile(path, make([]byte, 5<<20), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var copied int64
+	err := countingCopy(io.Discard, path, func(n int64) error {
+		copied += n
+		return context.Canceled
+	})
+	if !errors.Is(err, context.Canceled) || copied >= 5<<20 {
+		t.Fatalf("copied %d bytes; err=%v", copied, err)
 	}
 }

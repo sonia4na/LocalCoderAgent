@@ -158,7 +158,8 @@ checks, not a general quality score: a different but valid implementation can fa
   lca bundle [model] --zip      # or --out D:\folder
   ```
 
-  produces a folder (or zip) with `lca.exe`, the engine, the model and a `README.txt`. Unpack it anywhere on a
+  produces a folder (or zip) with `lca.exe`, installed engines, the model, `README.txt`, `LICENSE` and
+  `THIRD_PARTY.md`. Check redistribution terms before sharing. Unpack it anywhere on a
   computer with no internet and run `lca.exe`; it starts in portable, offline mode. A bundle with the default
   model is large (tens of GiB); `lca bundle qwen3.5-4b` is about 3.7 GiB.
 
