@@ -3,8 +3,8 @@
   Builds dist\lca.exe (and optionally cross-compiled binaries). Needs only PowerShell and an internet connection
   the first time: if Go is not installed, a pinned portable Go is downloaded into .tools\go (no admin rights).
 .EXAMPLE
-  .\scripts\build.ps1
-  .\scripts\build.ps1 -Cross -Zip
+  powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1
+  powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1 -Cross -Zip
 #>
 [CmdletBinding()]
 param(
@@ -105,8 +105,9 @@ if ($Zip) {
     Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
     New-Item -ItemType Directory $stage | Out-Null
     Copy-Item (Join-Path $dist 'lca.exe') $stage
-    Copy-Item (Join-Path $root 'scripts\install.ps1') $stage -ErrorAction SilentlyContinue
+    Copy-Item (Join-Path $root 'scripts\install.ps1') $stage
     Copy-Item (Join-Path $root 'LICENSE') $stage
+    Copy-Item (Join-Path $root 'THIRD_PARTY.md') $stage
     $zipPath = Join-Path $dist 'lca-windows-x64.zip'
     Remove-Item $zipPath -ErrorAction SilentlyContinue
     Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zipPath

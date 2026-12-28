@@ -1,0 +1,68 @@
+name: release
+
+# Builds every binary and opens a DRAFT release for a maintainer to review and publish by hand.
+# Nothing here publishes anything.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, for example v0.1.0
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check the tag name
+        run: |
+          [[ "$TAG" =~ ^v[0-9][0-9A-Za-z._-]*$ ]] || { echo "bad tag: $TAG"; exit 1; }
+
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          check-latest: true
+
+      - name: Test
+        run: |
+          go vet ./...
+          go test ./...
+
+      - name: Build
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          mkdir dist
+          ldflags="-s -w -X main.version=${TAG} -X main.commit=${GITHUB_SHA::7}"
+          build() { GOOS=$1 GOARCH=$2 go build -trimpath -ldflags "$ldflags" -o "dist/$3" ./cmd/lca; }
+          build windows amd64 lca-windows-x64.exe
+          build windows arm64 lca-windows-arm64.exe
+          build linux   amd64 lca-linux-amd64
+          build linux   arm64 lca-linux-arm64
+          build darwin  amd64 lca-darwin-amd64
+          build darwin  arm64 lca-darwin-arm64
+
+      - name: Package the Windows zip
+        run: |
+          mkdir stage
+          cp dist/lca-windows-x64.exe stage/lca.exe
+          cp scripts/install.ps1 LICENSE THIRD_PARTY.md stage/
+          (cd stage && zip -9 -q ../dist/lca-windows-x64.zip *)
+          rm -r stage
+
+      - name: Checksums
+        run: |
+          (cd dist && sha256sum * > ../SHA256SUMS)
+          mv SHA256SUMS dist/
+          cat dist/SHA256SUMS
+
+      - name: Create the draft release
+        run: gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "$TAG" --generate-notes dist/*
