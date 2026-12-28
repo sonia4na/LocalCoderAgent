@@ -50,6 +50,9 @@ type Options struct {
 // ErrHashMismatch means the finished file did not match the expected digest; the file has been deleted.
 var ErrHashMismatch = errors.New("downloaded file failed SHA-256 verification")
 
+// ErrBusy means another process is already downloading the same file.
+var ErrBusy = errors.New("another download of this file is already running")
+
 // Fetch downloads spec to spec.Dest, resuming a previous partial file when possible.
 // An existing Dest of the expected size (and digest, when given and verify is true) is kept.
 func Fetch(ctx context.Context, spec Spec, o Options) error {
@@ -79,6 +82,11 @@ func Fetch(ctx context.Context, spec Spec, o Options) error {
 		return err
 	}
 	part := spec.Dest + ".part"
+	unlock, err := lockFile(part + ".lock")
+	if err != nil {
+		return err
+	}
+	defer unlock()
 
 	var lastErr error
 	delay := o.RetryDelay

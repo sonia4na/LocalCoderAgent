@@ -94,6 +94,41 @@ func TestResumeAfterDroppedConnection(t *testing.T) {
 	}
 }
 
+func TestSecondDownloadOfSameFileIsRefused(t *testing.T) {
+	data := payload(100_000)
+	release := make(chan struct{})
+	started := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+		w.Write(data[:1000])
+		w.(http.Flusher).Flush()
+		close(started)
+		<-release
+		w.Write(data[1000:])
+	}))
+	defer srv.Close()
+	dest := filepath.Join(t.TempDir(), "f.bin")
+	spec := Spec{URL: srv.URL, Dest: dest, SHA256: digest(data)}
+
+	errc := make(chan error, 1)
+	go func() { errc <- Fetch(context.Background(), spec, Options{}) }()
+	<-started
+
+	if err := Fetch(context.Background(), spec, Options{}); !errors.Is(err, ErrBusy) {
+		t.Fatalf("second Fetch error = %v, want ErrBusy", err)
+	}
+	close(release)
+	if err := <-errc; err != nil {
+		t.Fatal(err)
+	}
+	if err := Fetch(context.Background(), spec, Options{}); err != nil {
+		t.Fatalf("lock not released: %v", err)
+	}
+	if _, err := os.Stat(dest + ".part.lock"); !os.IsNotExist(err) {
+		t.Fatal("lock file left behind")
+	}
+}
+
 func TestResumeFromExistingPart(t *testing.T) {
 	data := payload(200_000)
 	srv, _ := rangeServer(data, 0)
