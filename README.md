@@ -1,5 +1,7 @@
 # LocalCoderAgent
 
+[Website](https://sonia4na.github.io/LocalCoderAgent/) &middot; [Downloads](https://github.com/sonia4na/LocalCoderAgent/releases/latest) &middot; [Editor setup](#connect-vs-code-or-opencode)
+
 A coding agent that runs entirely on your own computer: no cloud account, no paid API key, no telemetry.
 One small executable (`lca`) that manages a [llama.cpp](https://github.com/ggml-org/llama.cpp) engine and a
 Qwen model chosen for your hardware, then lets you chat with an agent that can read, search, edit and run code in your project.
