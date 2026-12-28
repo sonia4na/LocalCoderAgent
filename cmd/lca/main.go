@@ -35,6 +35,7 @@ Setup and maintenance:
   lca pull [model]            download a model (default: the recommended one)
   lca use <model|auto>        choose which model to run
   lca import <file|folder>    add a GGUF you downloaded elsewhere
+  lca bundle [model] [--zip]  pack lca, the engine and a model into a folder for offline computers
   lca rm <model>              delete a downloaded model
   lca engine [status|install] manage the local inference engine
   lca config [get|set|list]   view or change settings
@@ -68,6 +69,7 @@ func run(args []string) int {
 		"import":    cmdImport,
 		"install":   cmdInstall,
 		"uninstall": cmdUninstall,
+		"bundle":    cmdBundle,
 	}
 	if len(args) > 0 {
 		switch args[0] {

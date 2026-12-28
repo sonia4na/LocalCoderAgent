@@ -4,6 +4,7 @@ package engine
 import (
 	"fmt"
 	"runtime"
+	"sort"
 
 	"github.com/sonia4na/LocalCoderAgent/internal/hw"
 )
@@ -118,6 +119,7 @@ func Variants(goos, goarch string) []string {
 	for id := range table[target{goos, goarch}] {
 		ids = append(ids, id)
 	}
+	sort.Strings(ids)
 	return ids
 }
 
