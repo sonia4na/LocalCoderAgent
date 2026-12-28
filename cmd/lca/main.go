@@ -1,9 +1,16 @@
 package main
 
 import (
+	"context"
+	"flag"
 	"fmt"
+	"io"
 	"os"
-	"runtime"
+	"strings"
+
+	"github.com/sonia4na/LocalCoderAgent/internal/config"
+	"github.com/sonia4na/LocalCoderAgent/internal/hw"
+	"github.com/sonia4na/LocalCoderAgent/internal/proc"
 )
 
 // Set at build time via -ldflags "-X main.version=... -X main.commit=...".
@@ -12,11 +19,160 @@ var (
 	commit  = "unknown"
 )
 
+const usage = `LocalCoderAgent (lca) - a coding agent that runs entirely on your computer.
+
+Usage:
+  lca                         start an interactive session in this folder
+  lca "fix the failing test"  start a session with a first request
+  lca -p "explain main.go"    run once, print the answer, exit
+
+Setup and maintenance:
+  lca doctor                  show hardware, engine and model status
+  lca config [get|set|list]   view or change settings
+  lca version
+
+Common flags:
+  --model, --engine, --ctx, --effort, --mode, --yolo, --add-dir, --offline, --home, --verbose, --no-color
+`
+
 func main() {
-	args := os.Args[1:]
-	if len(args) > 0 && (args[0] == "version" || args[0] == "--version") {
-		fmt.Printf("lca %s (%s) %s/%s\n", version, commit, runtime.GOOS, runtime.GOARCH)
-		return
+	os.Exit(run(os.Args[1:]))
+}
+
+func run(args []string) int {
+	if err := proc.ContainSelf(); err != nil {
+		// Not fatal: the engine is still stopped explicitly on a normal exit.
+		fmt.Fprintln(os.Stderr, "warning: could not create process job:", err)
 	}
-	fmt.Println("LocalCoderAgent: scaffold only; nothing to run yet.")
+	cmds := map[string]func([]string) error{
+		"version": cmdVersion,
+		"doctor":  cmdDoctor,
+		"config":  cmdConfig,
+	}
+	if len(args) > 0 {
+		switch args[0] {
+		case "-h", "--help", "help":
+			fmt.Print(usage)
+			return 0
+		case "--version", "-v":
+			args = []string{"version"}
+		}
+		if fn, ok := cmds[args[0]]; ok {
+			if err := fn(args[1:]); err != nil {
+				fmt.Fprintln(os.Stderr, "error:", err)
+				return 1
+			}
+			return 0
+		}
+	}
+	fmt.Fprintln(os.Stderr, "The interactive agent is not built yet.")
+	return 2
+}
+
+func cmdVersion(args []string) error {
+	fmt.Printf("lca %s (%s)\n", version, commit)
+	return nil
+}
+
+func cmdConfig(args []string) error {
+	fs := flag.NewFlagSet("config", flag.ContinueOnError)
+	c := &common{}
+	c.register(fs)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	a, err := newApp(c, fs, false)
+	if err != nil {
+		return err
+	}
+	rest := fs.Args()
+	if len(rest) == 0 || rest[0] == "list" {
+		for _, k := range config.Keys() {
+			v, _ := config.Get(a.cfg, k)
+			fmt.Printf("%-16s %s\n", k, v)
+		}
+		fmt.Println("\nconfig file:", a.paths.ConfigFile())
+		return nil
+	}
+	switch rest[0] {
+	case "get":
+		if len(rest) != 2 {
+			return fmt.Errorf("usage: lca config get <key>")
+		}
+		v, err := config.Get(a.cfg, rest[1])
+		if err != nil {
+			return err
+		}
+		fmt.Println(v)
+	case "set":
+		if len(rest) != 3 {
+			return fmt.Errorf("usage: lca config set <key> <value>")
+		}
+		if err := config.SaveKey(a.paths.ConfigFile(), rest[1], rest[2]); err != nil {
+			return err
+		}
+		fmt.Printf("saved %s = %s (%s)\n", rest[1], rest[2], a.paths.ConfigFile())
+	default:
+		return fmt.Errorf("unknown config command %q (use list, get, set)", rest[0])
+	}
+	return nil
+}
+
+func cmdDoctor(args []string) error {
+	fs := flag.NewFlagSet("doctor", flag.ContinueOnError)
+	c := &common{}
+	c.register(fs)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	a, err := newApp(c, fs, false)
+	if err != nil {
+		return err
+	}
+	info := hw.Probe(context.Background())
+	w := a.out
+	fmt.Fprintf(w, "lca %s doctor\n\n", version)
+	section(w, "Hardware")
+	row(w, "OS", fmt.Sprintf("%s/%s", info.OS, info.Arch))
+	row(w, "CPU", fmt.Sprintf("%s (%d threads)", orUnknown(info.CPUName), info.Threads))
+	row(w, "RAM", fmt.Sprintf("%.1f GiB (%.1f free)", float64(info.RAMTotalMiB)/1024, float64(info.RAMFreeMiB)/1024))
+	if len(info.GPUs) == 0 {
+		row(w, "GPU", "none detected by nvidia-smi (other GPUs are detected once the engine is installed)")
+	}
+	for _, g := range info.GPUs {
+		extra := ""
+		if g.Driver != "" {
+			extra = fmt.Sprintf(", driver %s", g.Driver)
+		}
+		if g.CUDAMajor > 0 {
+			extra += fmt.Sprintf(", CUDA %d.%d", g.CUDAMajor, g.CUDAMinor)
+		}
+		row(w, "GPU", g.String()+extra)
+	}
+	fmt.Fprintln(w)
+	section(w, "Storage")
+	row(w, "Data", a.paths.Home)
+	row(w, "Models", fmt.Sprintf("%s (%.0f GiB free)", a.paths.Models, hw.FreeDiskGiB(a.paths.Models)))
+	row(w, "Config", a.paths.ConfigFile())
+	if a.paths.Portable {
+		row(w, "Mode", "portable (data lives next to lca.exe)")
+	}
+	fmt.Fprintln(w)
+	section(w, "Settings")
+	for _, k := range config.Keys() {
+		v, _ := config.Get(a.cfg, k)
+		row(w, k, v)
+	}
+	return nil
+}
+
+func section(w io.Writer, title string) { fmt.Fprintln(w, title) }
+
+func row(w io.Writer, k, v string) { fmt.Fprintf(w, "  %-14s %s\n", k, v) }
+
+func orUnknown(s string) string {
+	if strings.TrimSpace(s) == "" {
+		return "unknown"
+	}
+	return s
 }
