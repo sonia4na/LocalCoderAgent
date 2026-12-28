@@ -354,6 +354,8 @@ func (c *Console) printDiff(lines []string, limit int, indent string) {
 		}
 		l = clip(l, 160)
 		switch {
+		case strings.HasPrefix(l, "--- ") || strings.HasPrefix(l, "+++ "):
+			l = c.st.Bold(l)
 		case strings.HasPrefix(l, "+"):
 			l = c.st.Green(l)
 		case strings.HasPrefix(l, "-"):
@@ -445,6 +447,40 @@ func (c *Console) Say(format string, a ...any) {
 	c.spinStop()
 	c.freshLine()
 	c.print(format+"\n", a...)
+}
+
+// Busy shows the live status line with label until the returned function is called.
+func (c *Console) Busy(label string) (stop func()) {
+	c.mu.Lock()
+	c.spinStart(label)
+	c.mu.Unlock()
+	return func() {
+		c.mu.Lock()
+		c.spinStop()
+		c.mu.Unlock()
+	}
+}
+
+// Idle settles the display after a turn that ended abnormally (cancelled, failed): it removes the status
+// line, finishes any half-printed answer and leaves the cursor at the start of a line.
+func (c *Console) Idle() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.finishThinking()
+	c.flushText()
+}
+
+// ShowDiff prints unified-diff text with colours, indented, showing at most limit lines.
+func (c *Console) ShowDiff(text string, limit int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.spinStop()
+	c.freshLine()
+	var lines []string
+	for _, l := range strings.Split(strings.TrimRight(text, "\n"), "\n") {
+		lines = append(lines, l)
+	}
+	c.printDiff(lines, limit, "  ")
 }
 
 // Style exposes the colour helper so commands can match the rest of the output.

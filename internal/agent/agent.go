@@ -179,6 +179,14 @@ func (a *Agent) Reset(s *session.Session) {
 	}
 }
 
+// Load replaces the conversation with a stored one (used by /resume).
+func (a *Agent) Load(s *session.Session, msgs []llm.Message) {
+	a.Reset(s)
+	a.mu.Lock()
+	a.msgs = RepairHistory(msgs)
+	a.mu.Unlock()
+}
+
 // add appends a message to the history and the session file.
 func (a *Agent) add(m llm.Message) {
 	a.mu.Lock()

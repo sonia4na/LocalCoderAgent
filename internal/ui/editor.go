@@ -29,6 +29,7 @@ type Input struct {
 	raw      *rawInput
 	width    func() int
 	histPath string
+	running  bool
 }
 
 const historyMax = 500
@@ -59,6 +60,11 @@ func newTestInput(r io.Reader, w io.Writer, width int) *Input {
 	return &Input{out: w, tty: true, src: newChanSource(r), width: func() int { return width }}
 }
 
+// NewLineInput reads plain lines from r (a pipe or a file): no editing, no key handling.
+func NewLineInput(r io.Reader, out io.Writer) *Input {
+	return &Input{out: out, br: bufio.NewReader(r)}
+}
+
 // TTY reports whether keys are read one at a time.
 func (i *Input) TTY() bool { return i.tty }
 
@@ -73,9 +79,19 @@ func (i *Input) Close() {
 // Running tells the input whether a request is being processed. While it is, Ctrl+C raises an interrupt
 // signal; while the user is typing, it is an ordinary key.
 func (i *Input) Running(on bool) {
+	i.running = on
 	if i.raw != nil {
 		_ = i.raw.set(on)
 	}
+}
+
+// typing makes Ctrl+C an ordinary key while the user answers a question in the middle of a request.
+func (i *Input) typing() (done func()) {
+	if i.raw != nil && i.running {
+		_ = i.raw.set(false)
+		return func() { _ = i.raw.set(true) }
+	}
+	return func() {}
 }
 
 func (i *Input) loadHistory() {
@@ -158,6 +174,7 @@ func (i *Input) ReadChoice(valid string) (rune, error) {
 		return r, nil
 	}
 	i.Flush()
+	defer i.typing()()
 	for {
 		k, ok := readKey(i.src)
 		if !ok {
@@ -187,10 +204,14 @@ func (i *Input) ReadLine(prompt, initial string) (string, error) {
 		fmt.Fprint(i.out, stripANSI(prompt))
 		line, err := i.br.ReadString('\n')
 		if err != nil && line == "" {
+			fmt.Fprintln(i.out)
 			return "", err
 		}
-		return strings.TrimRight(line, "\r\n"), nil
+		line = strings.TrimRight(line, "\r\n")
+		fmt.Fprintln(i.out, line) // nothing echoes piped input, so a transcript would otherwise lose it
+		return line, nil
 	}
+	defer i.typing()()
 	e := &editor{in: i, prompt: prompt, pw: visibleWidth(prompt), buf: []rune(initial), hist: len(i.History)}
 	e.cur = len(e.buf)
 	return e.run()
