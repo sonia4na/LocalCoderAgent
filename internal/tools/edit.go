@@ -71,9 +71,9 @@ func (s fileState) encode(content string) []byte {
 	return out
 }
 
-// atomicWrite writes via a temporary file in the same folder and renames it into place, so a crash
+// AtomicWrite writes via a temporary file in the same folder and renames it into place, so a crash
 // never leaves a half-written file.
-func atomicWrite(path string, data []byte, mode os.FileMode) error {
+func AtomicWrite(path string, data []byte, mode os.FileMode) error {
 	dir := filepath.Dir(path)
 	tmp, err := os.CreateTemp(dir, ".lca-*.tmp")
 	if err != nil {
@@ -113,7 +113,7 @@ func commit(env *Env, abs string, data []byte, mode os.FileMode) error {
 	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
 		return err
 	}
-	if err := atomicWrite(abs, data, mode); err != nil {
+	if err := AtomicWrite(abs, data, mode); err != nil {
 		return err
 	}
 	if env.Recorder != nil {

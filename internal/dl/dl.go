@@ -82,7 +82,7 @@ func Fetch(ctx context.Context, spec Spec, o Options) error {
 		return err
 	}
 	part := spec.Dest + ".part"
-	unlock, err := lockFile(part + ".lock")
+	unlock, err := LockFile(part + ".lock")
 	if err != nil {
 		return err
 	}

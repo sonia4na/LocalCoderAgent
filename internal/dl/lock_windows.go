@@ -8,10 +8,10 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// lockFile takes an exclusive lock for as long as the returned function has not
+// LockFile takes an exclusive lock for as long as the returned function has not
 // been called (or the process exits): the file is opened with no sharing and is
 // deleted when its last handle closes.
-func lockFile(path string) (func(), error) {
+func LockFile(path string) (func(), error) {
 	p, err := windows.UTF16PtrFromString(path)
 	if err != nil {
 		return nil, err

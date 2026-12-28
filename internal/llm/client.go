@@ -3,6 +3,7 @@ package llm
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -17,6 +18,7 @@ import (
 type Client struct {
 	BaseURL string
 	APIKey  string
+	Model   string
 	HTTP    *http.Client
 }
 
@@ -81,7 +83,7 @@ func (c *Client) Chat(ctx context.Context, req Request, h Handler) (Response, er
 		}
 	}
 	w := wireRequest{
-		Model:              "local",
+		Model:              cmp.Or(c.Model, "local"),
 		Messages:           msgs,
 		Tools:              req.Tools,
 		ParallelToolCalls:  len(req.Tools) > 0,

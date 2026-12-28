@@ -17,6 +17,9 @@ func Configure(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
 }
 
+// Background runs the provider without keeping the launching terminal open.
+func Background(cmd *exec.Cmd) { Configure(cmd) }
+
 // ContainSelf puts the current process into a kill-on-close job object. Every process started afterwards
 // (the engine, tools run by the agent) inherits the job and is terminated when lca exits for any reason,
 // including a crash or the terminal window being closed.

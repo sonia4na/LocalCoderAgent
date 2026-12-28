@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -114,6 +115,11 @@ func cmdUninstall(args []string) error {
 	}
 	w := a.out
 
+	if run, err := findProvider(context.Background(), a); err != nil {
+		return err
+	} else if run != nil {
+		return errors.New("stop the local provider before uninstalling: lca serve stop")
+	}
 	var targets []purgeTarget
 	if *purge {
 		targets = purgeTargets(a)
@@ -189,6 +195,7 @@ func purgeTargets(a *app) []purgeTarget {
 		{label: "sessions", path: p.Sessions},
 		{label: "logs", path: p.Logs},
 		{label: "settings", path: p.ConfigFile()},
+		{label: "provider", path: providerDir(a)},
 	}
 	var out []purgeTarget
 	for _, t := range cand {

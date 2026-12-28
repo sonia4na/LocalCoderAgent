@@ -14,6 +14,11 @@ func Configure(cmd *exec.Cmd) {
 	configureParentDeath(cmd.SysProcAttr)
 }
 
+// Background starts an independent provider, not a parent-bound inference engine.
+func Background(cmd *exec.Cmd) {
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+}
+
 // ContainSelf is a no-op on Unix: children are killed explicitly on exit and via Pdeathsig on Linux.
 func ContainSelf() error { return nil }
 

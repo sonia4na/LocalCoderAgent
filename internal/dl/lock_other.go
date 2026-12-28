@@ -2,4 +2,4 @@
 
 package dl
 
-func lockFile(string) (func(), error) { return func() {}, nil }
+func LockFile(string) (func(), error) { return func() {}, nil }

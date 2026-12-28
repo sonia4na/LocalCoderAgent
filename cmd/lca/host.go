@@ -25,6 +25,7 @@ type host struct {
 	info   hw.Info
 	exe    string
 	device engine.Device
+	shared bool
 
 	mu    sync.Mutex
 	srv   *engine.Server
@@ -124,6 +125,9 @@ func (h *host) start(ctx context.Context, m catalog.Model, want int, tick func(t
 		Spec:         h.spec(m, want),
 		Caps:         engine.Caps{MoE: m.MoE, Engram: m.Engram, MTP: m.MTP},
 		Extra:        h.extra,
+	}
+	if h.shared {
+		opts.Extra = append(opts.Extra, "--alias", publicModelID(m.ID))
 	}
 	srv, used, err := engine.StartWithFallback(ctx, h.exe, opts, filepath.Join(h.a.paths.Logs, "engine.log"), tick, notice)
 	if err != nil {

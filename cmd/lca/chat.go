@@ -123,6 +123,20 @@ func runChat(a *app, o chatOpts, prompt string) int {
 	ctx, stopSig := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stopSig()
 
+	if run, err := findProvider(ctx, a); err != nil {
+		return fail(a, err)
+	} else if run != nil {
+		shared := &sharedChat{run: *run}
+		eng, err := shared.connect(ctx, a)
+		if err != nil {
+			return fail(a, err)
+		}
+		if interactive {
+			fmt.Fprintln(a.out, st.Dim("  Connected to "+run.url()+" (shared model; lca serve stop to unload)."))
+		}
+		return chatSession(ctx, stopSig, a, o, prompt, st, interactive, shared, eng, shared.s.Model, nil)
+	}
+
 	info := hw.Probe(ctx)
 	cands, err := engine.Candidates(info, a.cfg.Engine)
 	if err != nil {
@@ -198,6 +212,11 @@ func runChat(a *app, o chatOpts, prompt string) int {
 		fmt.Fprintln(a.out, st.Dim(fmt.Sprintf("  Ready in %.1f s %s", time.Since(t0).Seconds(), where)))
 	}
 
+	return chatSession(ctx, stopSig, a, o, prompt, st, interactive, h, eng, cm.Model.ID, bg)
+}
+
+func chatSession(ctx context.Context, stopSig context.CancelFunc, a *app, o chatOpts, prompt string, st ui.Style,
+	interactive bool, h repl.Backend, eng repl.Engine, modelID string, bg *bgPull) int {
 	env, err := tools.NewEnv(a.cwd, a.common.addDirs...)
 	if err != nil {
 		return fail(a, err)
@@ -229,7 +248,7 @@ func runChat(a *app, o chatOpts, prompt string) int {
 		}
 	}
 	if sess == nil && (interactive || o.cont) {
-		if sess, err = store.Create(cm.Model.ID, a.cwd); err != nil {
+		if sess, err = store.Create(modelID, a.cwd); err != nil {
 			return fail(a, fmt.Errorf("cannot save the conversation: %w", err))
 		}
 	}
@@ -242,7 +261,7 @@ func runChat(a *app, o chatOpts, prompt string) int {
 		Ctx: eng.Ctx, Effort: a.cfg.Effort, MaxCalls: a.cfg.MaxToolCalls, Interactive: interactive,
 	}
 
-	if printMode {
+	if !interactive {
 		in := ui.NewLineInput(strings.NewReader(""), os.Stderr)
 		con := ui.NewConsole(ui.Options{Out: os.Stderr, Text: os.Stdout, Style: st, In: in, Quiet: !a.common.verbose})
 		defer con.Close()
@@ -338,7 +357,7 @@ func (l *loader) note(msg string) {
 }
 
 func interactiveSession(a *app, st ui.Style, cfg agent.Config, history []llm.Message, sess *session.Session,
-	store *session.Store, un *undo.Store, env *tools.Env, reg *tools.Registry, pol *perm.Policy, h *host,
+	store *session.Store, un *undo.Store, env *tools.Env, reg *tools.Registry, pol *perm.Policy, h repl.Backend,
 	eng repl.Engine, bg *bgPull, first string) int {
 
 	in := ui.NewInput(os.Stdin, os.Stdout, filepath.Join(a.paths.Home, "history.jsonl"))

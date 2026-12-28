@@ -31,6 +31,9 @@ Usage:
   lca -p "explain main.go"    run once, print the answer, exit (also: type log.txt | lca -p "why?")
 
 Setup and maintenance:
+  lca serve [model]           serve installed models to editors on 127.0.0.1:8080
+  lca serve start|status|stop manage the background model server
+  lca serve key               show the local API key for other apps
   lca doctor [--audit]        show status; optionally check offline inference and local TCP sockets
   lca models                  list models and what is recommended for this computer
   lca pull [model]            download a model (default: the recommended one)
@@ -55,16 +58,20 @@ func main() {
 	os.Exit(run(os.Args[1:]))
 }
 
-func run(args []string) int {
+func containChildren() {
 	if err := proc.ContainSelf(); err != nil {
 		// Not fatal: the engine is still stopped explicitly on a normal exit.
 		fmt.Fprintln(os.Stderr, "warning: could not create process job:", err)
 	}
+}
+
+func run(args []string) int {
 	cmds := map[string]func([]string) error{
 		"version":   cmdVersion,
 		"doctor":    cmdDoctor,
 		"config":    cmdConfig,
 		"engine":    cmdEngine,
+		"serve":     cmdServe,
 		"models":    cmdModels,
 		"pull":      cmdPull,
 		"rm":        cmdRm,
@@ -77,6 +84,10 @@ func run(args []string) int {
 		"eval":      cmdEval,
 	}
 	args = commandFirst(args, cmds)
+	// The serve launcher must not put the background provider in a kill-on-exit job.
+	if len(args) == 0 || args[0] != "serve" {
+		containChildren()
+	}
 	if len(args) > 0 {
 		switch args[0] {
 		case "-h", "--help", "help":

@@ -84,6 +84,11 @@ type app struct {
 }
 
 func newApp(c *common, fs *flag.FlagSet, withLog bool) (*app, error) {
+	return loadApp(c, fs, withLog, true)
+}
+
+// A persistent, machine-local provider must not inherit settings from a project.
+func loadApp(c *common, fs *flag.FlagSet, withLog, project bool) (*app, error) {
 	c.collect(fs)
 	exe, _ := os.Executable()
 	exeDir := filepath.Dir(exe)
@@ -99,7 +104,11 @@ func newApp(c *common, fs *flag.FlagSet, withLog bool) (*app, error) {
 	p := paths.Resolve(exeDir, getenv)
 	cwd, _ := os.Getwd()
 
-	cfg, err := config.Load(p.ConfigFile(), filepath.Join(cwd, ".lca", "config.json"))
+	var projectConfig string
+	if project {
+		projectConfig = filepath.Join(cwd, ".lca", "config.json")
+	}
+	cfg, err := config.Load(p.ConfigFile(), projectConfig)
 	if err != nil {
 		return nil, err
 	}

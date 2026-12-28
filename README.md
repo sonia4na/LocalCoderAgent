@@ -80,7 +80,31 @@ In a session:
 The agent has tools to read, list, find and grep files, edit and write files, run commands, and keep a checklist.
 Edits replace a text that must match one place in the file, so a stale or ambiguous edit is rejected instead of corrupting it.
 
-### Project instructions
+## Share a model with other apps
+
+```powershell
+lca serve starter            # foreground; Ctrl+C stops it
+lca serve start starter      # instead, run in the background
+lca serve status             # address, warm model and installed model IDs
+lca serve key                # show the private local API key only when needed
+lca serve stop               # stop the server and release the model
+```
+
+Omit `starter` to use your configured model. To leave a busy GPU alone, add `--engine cpu`.
+The provider uses installed files only. It keeps **one model warm** until you switch or stop it, with
+no idle timeout. Requests wait their turn, including model changes. Ordinary `lca` chats in the same
+data home share the running server; closing a chat does not unload it. Stop the server to change its
+engine or context settings.
+
+In an OpenAI-compatible client set the base URL to `http://127.0.0.1:8080/v1` (change with `--port`),
+use the key from `lca serve key`, and select a model ID from `lca serve status`, e.g. `qwen3.5-4b`.
+Use `GET /v1/models` and `POST /v1/chat/completions` with `Authorization: Bearer <key>`. Text, streaming
+and tool calls are supported. The `model` field selects an installed model; `local` uses the current one.
+The client, not the server, executes and approves tools. The server listens only on this computer and
+does not expose the agent's workspace, shell or undo history. Keep the key private and out of source control.
+Other apps can still use their own network connections.
+
+## Project instructions
 
 Put project rules in `AGENTS.md` (or `.lca/rules.md`) in the project root; they are loaded into every session.
 `/init` drafts an `AGENTS.md` for you.
