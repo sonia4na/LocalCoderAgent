@@ -26,7 +26,8 @@ const usage = `LocalCoderAgent (lca) - a coding agent that runs entirely on your
 Usage:
   lca                         start an interactive session in this folder
   lca "fix the failing test"  start a session with a first request
-  lca -p "explain main.go"    run once, print the answer, exit
+  lca -c                      continue the last conversation in this folder
+  lca -p "explain main.go"    run once, print the answer, exit (also: type log.txt | lca -p "why?")
 
 Setup and maintenance:
   lca doctor                  show hardware, engine and model status
@@ -41,6 +42,7 @@ Setup and maintenance:
 
 Common flags:
   --model, --engine, --ctx, --effort, --mode, --yolo, --add-dir, --offline, --home, --verbose, --no-color
+  -y/--yes accepts the first-run download without asking
 `
 
 func main() {
@@ -78,9 +80,51 @@ func run(args []string) int {
 			}
 			return 0
 		}
+		if len(args) == 1 {
+			if guess := nearCommand(args[0], cmds); guess != "" {
+				fmt.Fprintf(os.Stderr, "lca has no command %q. Did you mean `lca %s`?\nTo ask the agent something, write a full request, e.g. lca \"explain the config file\".\n", args[0], guess)
+				return 2
+			}
+		}
 	}
-	fmt.Fprintln(os.Stderr, "The interactive agent is not built yet.")
-	return 2
+	return cmdChat(args)
+}
+
+// nearCommand returns the command a mistyped single word most likely meant, or "".
+func nearCommand(word string, cmds map[string]func([]string) error) string {
+	if len(word) < 3 || strings.ContainsAny(word, " \t-") {
+		return ""
+	}
+	best, bestD := "", 3
+	for name := range cmds {
+		if d := editDistance(strings.ToLower(word), name); d < bestD || (d == bestD && best != "" && name < best) {
+			best, bestD = name, d
+		}
+	}
+	if bestD > 2 || bestD >= len(word)-1 {
+		return ""
+	}
+	return best
+}
+
+func editDistance(a, b string) int {
+	prev := make([]int, len(b)+1)
+	for j := range prev {
+		prev[j] = j
+	}
+	for i := 1; i <= len(a); i++ {
+		cur := make([]int, len(b)+1)
+		cur[0] = i
+		for j := 1; j <= len(b); j++ {
+			cost := 1
+			if a[i-1] == b[j-1] {
+				cost = 0
+			}
+			cur[j] = min(prev[j]+1, cur[j-1]+1, prev[j-1]+cost)
+		}
+		prev = cur
+	}
+	return prev[len(b)]
 }
 
 func cmdVersion(args []string) error {

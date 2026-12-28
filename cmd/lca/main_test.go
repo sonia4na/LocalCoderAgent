@@ -1,0 +1,97 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"unicode/utf16"
+
+	"github.com/sonia4na/LocalCoderAgent/internal/catalog"
+)
+
+func TestNearCommand(t *testing.T) {
+	cmds := map[string]func([]string) error{"models": nil, "pull": nil, "doctor": nil, "engine": nil, "config": nil}
+	for word, want := range map[string]string{
+		"modles": "models", "pul": "pull", "doctr": "doctor", "engin": "engine",
+		"refactor": "", "explain": "", "fix": "", "--help": "", "two words": "",
+	} {
+		if got := nearCommand(word, cmds); got != want {
+			t.Errorf("nearCommand(%q) = %q, want %q", word, got, want)
+		}
+	}
+}
+
+func TestDecodeText(t *testing.T) {
+	u16 := []byte{0xff, 0xfe}
+	for _, c := range utf16.Encode([]rune("héllo")) {
+		u16 = append(u16, byte(c), byte(c>>8))
+	}
+	for name, in := range map[string][]byte{
+		"utf16": u16,
+		"bom":   append([]byte{0xef, 0xbb, 0xbf}, "héllo"...),
+		"plain": []byte("héllo"),
+	} {
+		if got := decodeText(in); got != "héllo" {
+			t.Errorf("%s: got %q", name, got)
+		}
+	}
+}
+
+func testModel() catalog.Model {
+	return catalog.Model{ID: "fam:q", Family: "fam", Name: "Fam", Quant: "q", Files: []catalog.File{{Path: "x/a.gguf", Size: 1000}}}
+}
+
+func TestBackgroundNotices(t *testing.T) {
+	root := t.TempDir()
+	m := testModel()
+	if err := os.MkdirAll(m.Dir(root), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	part := m.FilePath(root, m.Files[0]) + ".part"
+
+	b := &bgPull{model: m, root: root, cancel: func() {}, done: make(chan struct{}), intro: "Resuming."}
+	if err := os.WriteFile(part, make([]byte, 600), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	b.reported = 0
+	got := b.notices()
+	if len(got) != 2 || got[0] != "Resuming." || !strings.Contains(got[1], "60%") {
+		t.Fatalf("first notices = %q", got)
+	}
+	if got := b.notices(); len(got) != 0 {
+		t.Fatalf("repeated notices = %q", got)
+	}
+
+	if err := os.Rename(part, strings.TrimSuffix(part, ".part")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(m.Dir(root), "a.gguf"), make([]byte, 1000), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	close(b.done)
+	if got := b.notices(); len(got) != 1 || !strings.Contains(got[0], "finished downloading") {
+		t.Fatalf("finish notices = %q", got)
+	}
+	if b.stop() != "" {
+		t.Fatal("stop after completion should say nothing")
+	}
+}
+
+func TestBackgroundBusyIsSilent(t *testing.T) {
+	b := &bgPull{model: testModel(), root: t.TempDir(), cancel: func() {}, done: make(chan struct{}), quiet: true, told: true}
+	close(b.done)
+	if got := b.notices(); len(got) != 0 {
+		t.Fatalf("notices = %q", got)
+	}
+	if b.stop() != "" {
+		t.Fatal("a download owned by another lca must not print a paused note")
+	}
+}
+
+func TestNilBackgroundIsSafe(t *testing.T) {
+	var b *bgPull
+	if b.notices() != nil || b.stop() != "" {
+		t.Fatal("nil bgPull must be a no-op")
+	}
+}

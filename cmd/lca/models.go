@@ -179,7 +179,7 @@ func pullModel(ctx context.Context, a *app, spec string) (catalog.Model, error) 
 	if err := a.paths.Ensure(); err != nil {
 		return m, err
 	}
-	pp := newProgress(a.out, os.Stdout)
+	pp := a.progress()
 	pp.status(fmt.Sprintf("Downloading %s: %s", m.Label(), gibStr(float64(m.RemainingBytes(a.paths.Models))/(1<<30))))
 	err := catalog.Pull(ctx, m, catalog.PullOptions{Root: a.paths.Models, Client: client, OnStatus: pp.status, OnBytes: pp.bytes})
 	if err != nil {
@@ -311,7 +311,7 @@ func cmdImport(args []string) error {
 	if err := a.paths.Ensure(); err != nil {
 		return err
 	}
-	pp := newProgress(a.out, os.Stdout)
+	pp := a.progress()
 	ms, err := catalog.Import(a.paths.Models, pos[0], pp.bytes)
 	if err != nil {
 		return err

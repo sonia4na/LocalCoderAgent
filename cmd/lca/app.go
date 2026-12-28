@@ -131,3 +131,13 @@ func newApp(c *common, fs *flag.FlagSet, withLog bool) (*app, error) {
 }
 
 func (a *app) close() { a.closeFn() }
+
+// progress prints download progress where the user is looking: stdout, or stderr when stdout carries
+// the answer (print mode).
+func (a *app) progress() *progressPrinter {
+	f := os.Stdout
+	if a.out == a.errw {
+		f = os.Stderr
+	}
+	return newProgress(a.out, f)
+}

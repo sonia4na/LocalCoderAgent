@@ -154,10 +154,16 @@ func printEngineStatus(a *app, info hw.Info, cands []engine.Variant) {
 // ensureEngine returns the path of a working llama-server, installing the most preferred variant when it
 // is missing. A candidate that cannot be fetched or cannot run is skipped in favour of the next one.
 func ensureEngine(ctx context.Context, a *app, info hw.Info, cands []engine.Variant) (string, error) {
-	pp := newProgress(a.out, os.Stdout)
+	return prepareEngine(ctx, a, info, cands, true)
+}
+
+// prepareEngine is ensureEngine; with announce=false it says nothing when the engine was already installed.
+func prepareEngine(ctx context.Context, a *app, info hw.Info, cands []engine.Variant, announce bool) (string, error) {
+	pp := a.progress()
 	var lastErr error
 	for _, v := range cands {
 		dir := engine.Dir(a.paths.Engine, v)
+		fresh := false
 		if !engine.Installed(a.paths.Engine, v) {
 			if a.cfg.Offline {
 				lastErr = fmt.Errorf("engine %s is not installed and offline mode is on (%w)", v.ID, netguard.ErrOffline)
@@ -183,6 +189,7 @@ func ensureEngine(ctx context.Context, a *app, info hw.Info, cands []engine.Vari
 				pp.status(fmt.Sprintf("could not install %s: %v", v.ID, err))
 				continue
 			}
+			fresh = true
 		}
 		exe := engine.ServerExe(dir)
 		if err := engine.Smoke(ctx, exe, v); err != nil {
@@ -190,7 +197,9 @@ func ensureEngine(ctx context.Context, a *app, info hw.Info, cands []engine.Vari
 			pp.status(lastErr.Error())
 			continue
 		}
-		pp.status(fmt.Sprintf("Engine ready: %s (llama.cpp %s)", v.ID, engine.Build))
+		if announce || fresh {
+			pp.status(fmt.Sprintf("Engine ready: %s (llama.cpp %s)", v.ID, engine.Build))
+		}
 		return exe, nil
 	}
 	if lastErr == nil {
