@@ -38,7 +38,25 @@ func Probe(ctx context.Context) Info {
 	in.CPUName = cpuName()
 	in.RAMTotalMiB, in.RAMFreeMiB = memory()
 	in.GPUs = append(in.GPUs, probeNvidia(ctx)...)
+	in.GPUs = mergeGPUs(in.GPUs, otherGPUs(in.RAMTotalMiB))
 	return in
+}
+
+// mergeGPUs adds adapters from the OS list that nvidia-smi did not already report.
+func mergeGPUs(have, extra []GPU) []GPU {
+	hasNVIDIA := false
+	for _, g := range have {
+		if g.Vendor == "nvidia" {
+			hasNVIDIA = true
+		}
+	}
+	for _, g := range extra {
+		if g.Vendor == "nvidia" && hasNVIDIA {
+			continue
+		}
+		have = append(have, g)
+	}
+	return have
 }
 
 // BestGPU returns the discrete GPU with the most free memory, or nil.

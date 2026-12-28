@@ -26,6 +26,11 @@ func memory() (totalMiB, freeMiB int) {
 
 func cpuName() string { return sysctl("machdep.cpu.brand_string") }
 
+// otherGPUs reports Apple's unified-memory GPU; Metal may use about 75% of RAM.
+func otherGPUs(ramMiB int) []GPU {
+	return []GPU{{Name: "Apple GPU (Metal)", Vendor: "apple", Discrete: true, TotalMiB: ramMiB * 3 / 4, FreeMiB: ramMiB * 3 / 8}}
+}
+
 // FreeDiskGiB returns free space on the volume holding path (walks up to an existing parent).
 func FreeDiskGiB(path string) float64 {
 	for p := path; p != ""; {

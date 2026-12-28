@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/sonia4na/LocalCoderAgent/internal/config"
+	"github.com/sonia4na/LocalCoderAgent/internal/engine"
 	"github.com/sonia4na/LocalCoderAgent/internal/hw"
 	"github.com/sonia4na/LocalCoderAgent/internal/proc"
 )
@@ -28,6 +29,7 @@ Usage:
 
 Setup and maintenance:
   lca doctor                  show hardware, engine and model status
+  lca engine [status|install] manage the local inference engine
   lca config [get|set|list]   view or change settings
   lca version
 
@@ -48,6 +50,7 @@ func run(args []string) int {
 		"version": cmdVersion,
 		"doctor":  cmdDoctor,
 		"config":  cmdConfig,
+		"engine":  cmdEngine,
 	}
 	if len(args) > 0 {
 		switch args[0] {
@@ -156,6 +159,24 @@ func cmdDoctor(args []string) error {
 	row(w, "Config", a.paths.ConfigFile())
 	if a.paths.Portable {
 		row(w, "Mode", "portable (data lives next to lca.exe)")
+	}
+	fmt.Fprintln(w)
+	section(w, "Engine")
+	if cands, err := engine.Candidates(info, a.cfg.Engine); err != nil {
+		row(w, "Variant", err.Error())
+	} else if v, ok := firstInstalled(a, cands); ok {
+		exe := engine.ServerExe(engine.Dir(a.paths.Engine, v))
+		row(w, "Installed", fmt.Sprintf("%s (llama.cpp %s)", v.ID, engine.Build))
+		if devs, err := engine.ListDevices(context.Background(), exe); err == nil {
+			for _, d := range devs {
+				row(w, "Device", fmt.Sprintf("%s: %s (%d MiB, %d MiB free)", d.ID, d.Name, d.TotalMiB, d.FreeMiB))
+			}
+			id, _ := engine.PickDevice(devs)
+			row(w, "Will use", id)
+		}
+	} else {
+		row(w, "Installed", "no")
+		row(w, "Will install", fmt.Sprintf("%s (%s download) on first run", cands[0].ID, humanBytes(cands[0].DownloadSize())))
 	}
 	fmt.Fprintln(w)
 	section(w, "Settings")
