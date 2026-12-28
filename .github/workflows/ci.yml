@@ -1,0 +1,28 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      - run: go vet ./...
+      - run: go test ./...
+      - run: go build -trimpath -o dist/lca${{ matrix.os == 'windows-latest' && '.exe' || '' }} ./cmd/lca
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lca-${{ matrix.os }}
+          path: dist/lca*
+          retention-days: 7
