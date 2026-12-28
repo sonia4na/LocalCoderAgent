@@ -149,6 +149,7 @@ func firstRun(ctx context.Context, a *app, info hw.Info, cands []engine.Variant,
 		}
 	}
 
+	offerInstall(a, yes)
 	if _, err := ensureEngine(ctx, a, info, cands); err != nil {
 		return nil, err
 	}

@@ -38,6 +38,8 @@ Setup and maintenance:
   lca rm <model>              delete a downloaded model
   lca engine [status|install] manage the local inference engine
   lca config [get|set|list]   view or change settings
+  lca install                 put lca on your PATH (per user, no admin rights)
+  lca uninstall [--purge]     remove lca (and with --purge also its downloaded data)
   lca version
 
 Common flags:
@@ -55,15 +57,17 @@ func run(args []string) int {
 		fmt.Fprintln(os.Stderr, "warning: could not create process job:", err)
 	}
 	cmds := map[string]func([]string) error{
-		"version": cmdVersion,
-		"doctor":  cmdDoctor,
-		"config":  cmdConfig,
-		"engine":  cmdEngine,
-		"models":  cmdModels,
-		"pull":    cmdPull,
-		"rm":      cmdRm,
-		"use":     cmdUse,
-		"import":  cmdImport,
+		"version":   cmdVersion,
+		"doctor":    cmdDoctor,
+		"config":    cmdConfig,
+		"engine":    cmdEngine,
+		"models":    cmdModels,
+		"pull":      cmdPull,
+		"rm":        cmdRm,
+		"use":       cmdUse,
+		"import":    cmdImport,
+		"install":   cmdInstall,
+		"uninstall": cmdUninstall,
 	}
 	if len(args) > 0 {
 		switch args[0] {
