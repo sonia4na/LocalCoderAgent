@@ -30,11 +30,12 @@ type gateway struct {
 }
 
 type providerStatus struct {
-	Model   string
-	Label   string
-	Context int
-	Engine  string
-	Models  []repl.ModelEntry
+	Model        string
+	Label        string
+	Context      int
+	RequestedCtx int
+	Engine       string
+	Models       []repl.ModelEntry
 }
 
 func publicModelID(id string) string {

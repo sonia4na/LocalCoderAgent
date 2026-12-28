@@ -31,6 +31,7 @@ Usage:
   lca -p "explain main.go"    run once, print the answer, exit (also: type log.txt | lca -p "why?")
 
 Setup and maintenance:
+  lca setup                   connect VS Code, OpenCode or other local apps
   lca serve [model]           serve installed models to editors on 127.0.0.1:8080
   lca serve start|status|stop manage the background model server
   lca serve key               show the local API key for other apps
@@ -72,6 +73,7 @@ func run(args []string) int {
 		"config":    cmdConfig,
 		"engine":    cmdEngine,
 		"serve":     cmdServe,
+		"setup":     cmdSetup,
 		"models":    cmdModels,
 		"pull":      cmdPull,
 		"rm":        cmdRm,
@@ -84,8 +86,8 @@ func run(args []string) int {
 		"eval":      cmdEval,
 	}
 	args = commandFirst(args, cmds)
-	// The serve launcher must not put the background provider in a kill-on-exit job.
-	if len(args) == 0 || args[0] != "serve" {
+	// Launchers must not put the background provider in a kill-on-exit job.
+	if len(args) == 0 || (args[0] != "serve" && args[0] != "setup") {
 		containChildren()
 	}
 	if len(args) > 0 {

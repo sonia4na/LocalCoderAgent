@@ -67,6 +67,7 @@ func installSelf(a *app, dir string, addPath bool) error {
 	default:
 		fmt.Fprintf(w, "Add this folder to your PATH to type just lca:  export PATH=\"%s:$PATH\"\n", dir)
 	}
+	fmt.Fprintln(w, "To connect VS Code, OpenCode or another chat client, run: lca setup")
 	return nil
 }
 
@@ -141,6 +142,9 @@ func cmdUninstall(args []string) error {
 		}
 	}
 
+	if err := removeProviderLogin(filepath.Join(*dir, install.ExeName())); err != nil {
+		return fmt.Errorf("remove login startup: %w", err)
+	}
 	r, err := install.Uninstall(*dir, true)
 	if err != nil {
 		return err

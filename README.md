@@ -1,6 +1,6 @@
 # LocalCoderAgent
 
-A coding agent that runs entirely on your own computer: no cloud, no API keys, no telemetry.
+A coding agent that runs entirely on your own computer: no cloud account, no paid API key, no telemetry.
 One small executable (`lca`) that manages a [llama.cpp](https://github.com/ggml-org/llama.cpp) engine and a
 Qwen model chosen for your hardware, then lets you chat with an agent that can read, search, edit and run code in your project.
 
@@ -28,7 +28,8 @@ It is built for Windows first (Linux and macOS binaries build too, but are less 
    downloads, verifies (against the release's `SHA256SUMS`) and installs it in one step. A release zip also holds
    `lca.exe`: just run `.\lca.exe install` from the unpacked folder.
 
-3. **Open a new terminal in your project and type `lca`.**
+3. **Open a new terminal.** Type `lca` in a project for the terminal agent, or
+   [`lca setup`](#connect-vs-code-or-opencode) to use a local model in your editor.
 
 The first run looks at your computer (RAM, GPU, free disk), recommends a model, tells you how big the download is,
 and asks before fetching anything. It then downloads the pinned llama.cpp engine and the model once, checks their
@@ -80,6 +81,35 @@ In a session:
 The agent has tools to read, list, find and grep files, edit and write files, run commands, and keep a checklist.
 Edits replace a text that must match one place in the file, so a stale or ambiguous edit is rejected instead of corrupting it.
 
+## Connect VS Code or OpenCode
+
+```powershell
+lca setup
+```
+
+1. Choose which model to keep loaded, select either or both editors, and choose whether to start now.
+   With no models installed, setup offers the 4B starter. Review the downloads, local URL, editor files
+   and startup choice. **Nothing is applied until you answer `y` to the final preview.**
+2. **VS Code:** reload the window. Run **Chat: Manage Language Models** from the Command Palette.
+   Open the **LocalCoderAgent** group menu and choose **Update API Key**. Run `lca serve key` in your
+   terminal and paste its output into that prompt once, **not** into chat or a settings file. Pick an
+   **LCA** model in Chat. For the Copilot harness you may need `chat.agentHost.byokModels.enabled`;
+   the Local harness doesn't require that setting. See [VS Code model providers](https://code.visualstudio.com/docs/agent-customization/model-providers).
+3. **OpenCode:** restart OpenCode and select **LocalCoderAgent** in `/models`. Its configuration
+   references LCA's private key file, so there's no key to paste.
+4. Try `Reply with just OK`. If you chose not to start now, run `lca serve start` first.
+
+Setup updates the default VS Code profile's `chatLanguageModels.json` and/or the global
+`~/.config/opencode/opencode.json` (prefers an existing `.jsonc`). It leaves other providers and
+default model choices alone. For other profiles use `--vscode-config FILE` or `--opencode-config FILE`.
+Before replacing an existing file, LCA prints the path to a `.lca-backup-*` copy. To undo, close the
+editor and copy the backup over the original, or remove the new LCA group. Run setup again after
+adding models or changing ports to refresh the selected editors.
+
+**Optional Windows startup:** the installed copy using the default data folder offers to start the
+provider at sign-in. This is off by default. Run `lca setup` again and answer `n` to turn it off.
+`lca serve stop` frees memory now without changing the next sign-in.
+
 ## Share a model with other apps
 
 ```powershell
@@ -90,7 +120,10 @@ lca serve key                # show the private local API key only when needed
 lca serve stop               # stop the server and release the model
 ```
 
-Omit `starter` to use your configured model. To leave a busy GPU alone, add `--engine cpu`.
+Omit `starter` to use your configured model. `lca setup starter --engine cpu --port 8081` is a good
+choice if the GPU and default port are busy. Setup saves the provider model, engine, context and port
+separately from standalone chat settings. Explicit flags override saved choices; project settings
+never configure the provider.
 The provider uses installed files only. It keeps **one model warm** until you switch or stop it, with
 no idle timeout. Requests wait their turn, including model changes. Ordinary `lca` chats in the same
 data home share the running server; closing a chat does not unload it. Stop the server to change its
@@ -102,7 +135,8 @@ Use `GET /v1/models` and `POST /v1/chat/completions` with `Authorization: Bearer
 and tool calls are supported. The `model` field selects an installed model; `local` uses the current one.
 The client, not the server, executes and approves tools. The server listens only on this computer and
 does not expose the agent's workspace, shell or undo history. Keep the key private and out of source control.
-Other apps can still use their own network connections.
+This is a Chat Completions provider, not the Responses API, embeddings, image input or inline autocomplete.
+Other apps can still use their own network connections and permissions.
 
 ## Project instructions
 
@@ -208,12 +242,17 @@ variables, then a project `.lca\config.json`, then your user config, then defaul
 | `no_color` | plain output | `false` |
 
 Where things live (Windows): data in `%LOCALAPPDATA%\LocalCoderAgent` (`engine\`, `models\`, `sessions\`,
-`logs\`, `cache\`) and settings in `%APPDATA%\LocalCoderAgent\config.json`. `LCA_HOME` or `--home` moves all of it.
+`logs\`, `cache\`, `provider\`) and settings in `%APPDATA%\LocalCoderAgent\config.json`. `LCA_HOME` or
+`--home` moves the LCA data and settings, not editor profiles.
 
 ## Troubleshooting
 
 - `lca doctor` prints your hardware, where data is stored, the engine and device it will use, the recommended and
   installed models, and your settings.
+- **Editor cannot connect:** run `lca serve status`. Check that the URL matches, that you're using a local
+  session on the same computer, and that the provider has started. For a 401 in VS Code, repeat **Update API Key**.
+  If a model loaded with less context than expected, rerun `lca setup` while it's warm to refresh its limits.
+  Startup details are in `logs\provider.log`.
 - **The engine exited:** your next interactive request reloads the model with the conversation intact. A turn
   that stopped partway through is never replayed automatically. Check `/diff` before retrying.
 - **Sharing a GPU:** `lca doctor` shows the selected device. If `nvidia-smi` reports less free memory than
@@ -230,9 +269,13 @@ Where things live (Windows): data in `%LOCALAPPDATA%\LocalCoderAgent` (`engine\`
 ## Uninstall
 
 ```powershell
+lca serve stop           # if the shared provider is running
 lca uninstall            # removes lca and its PATH entry; keeps downloaded models and settings
 lca uninstall --purge    # also deletes the engine, models, sessions and settings (shows sizes, asks first)
 ```
+
+Uninstall removes the matching LCA sign-in entry. Editor settings and backups are left in place.
+After a purge the local key is gone; remove unused editor groups or rerun setup and update VS Code's key.
 
 ## Build and test
 

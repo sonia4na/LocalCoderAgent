@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sonia4na/LocalCoderAgent/internal/catalog"
 	"github.com/sonia4na/LocalCoderAgent/internal/dl"
 	"github.com/sonia4na/LocalCoderAgent/internal/engine"
 	"github.com/sonia4na/LocalCoderAgent/internal/proc"
@@ -36,6 +37,7 @@ func cmdServe(args []string) error {
        lca serve status           show the URL and loaded model
        lca serve key              print the private API key
        lca serve stop             unload and stop
+       lca setup                  connect your editors and save defaults
 
 Uses installed models only. One model stays warm until switched or stopped.
 GET /v1/models and POST /v1/chat/completions require a Bearer key.`)
@@ -82,6 +84,9 @@ GET /v1/models and POST /v1/chat/completions require a Bearer key.`)
 	background := len(pos) > 0 && pos[0] == "start"
 	if background {
 		pos = pos[1:]
+	}
+	if err := applyProviderDefaults(a, fs, port); err != nil {
+		return err
 	}
 	if len(pos) > 1 || *port < 1 || *port > 65535 {
 		return errors.New("use lca serve [model] [--port 1-65535]; see lca serve --help")
@@ -135,7 +140,17 @@ func printProvider(a *app, run providerRun, s providerStatus) {
 	for _, m := range s.Models {
 		fmt.Fprintf(a.out, "  %-30s %s\n", publicModelID(m.ID), m.Label)
 	}
-	fmt.Fprintln(a.out, "API key: lca serve key     Stop: lca serve stop")
+	fmt.Fprintln(a.out, "Connect editors: lca setup     API key: lca serve key     Stop: lca serve stop")
+}
+
+func providerModel(models []catalog.Model, name string) (catalog.Model, error) {
+	known, ok := catalog.Find(name)
+	for _, m := range models {
+		if strings.EqualFold(m.ID, name) || (ok && m.ID == known.ID) {
+			return m, nil
+		}
+	}
+	return catalog.Model{}, fmt.Errorf("model %q is not installed; run lca setup or lca import first", name)
 }
 
 func runProvider(parent context.Context, a *app, port int) error {
@@ -160,9 +175,14 @@ func runProvider(parent context.Context, a *app, port int) error {
 		return fmt.Errorf("cannot listen on local port %d; try lca serve --port 8081: %w", port, err)
 	}
 	defer ln.Close()
-	m, err := installedModel(a, nil)
+	var m catalog.Model
+	if isAuto(a.cfg.Model) {
+		m, err = installedModel(a, nil)
+	} else {
+		m, err = providerModel(catalog.Installed(a.paths.Models), a.cfg.Model)
+	}
 	if err != nil {
-		return fmt.Errorf("choose an installed model (lca models): %w", err)
+		return fmt.Errorf("choose an installed model (lca setup): %w", err)
 	}
 	if err := a.paths.Ensure(); err != nil {
 		return err
@@ -185,6 +205,7 @@ func runProvider(parent context.Context, a *app, port int) error {
 	run := providerRun{Port: port, ID: engine.NewAPIKey(), Token: engine.NewAPIKey()}
 	g := &gateway{backend: h, run: run, key: key, slot: make(chan struct{}, 1), cancel: cancel}
 	g.status.Engine = a.cfg.Engine
+	g.status.RequestedCtx = a.cfg.Ctx
 	g.slot <- struct{}{}
 	srv := &http.Server{
 		Handler: g, BaseContext: func(net.Listener) context.Context { return ctx },
@@ -266,7 +287,7 @@ func startProvider(ctx context.Context, a *app, port int) error {
 	}
 	args := []string{"serve", "--offline", "--port", strconv.Itoa(port), "--model", a.cfg.Model,
 		"--engine", a.cfg.Engine, "--ctx", strconv.Itoa(a.cfg.Ctx)}
-	if a.common.home != "" {
+	if a.common.home != "" || os.Getenv("LCA_HOME") != "" {
 		args = append(args, "--home", a.paths.Home)
 	}
 	cmd := exec.Command(exe, args...)
