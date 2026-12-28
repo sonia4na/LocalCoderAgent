@@ -8,28 +8,26 @@ It is built for Windows first (Linux and macOS binaries build too, but are less 
 
 ## Get started
 
-1. **Get `lca.exe`.** Until a release is published, build it (needs only PowerShell and internet, no admin rights;
-   a portable Go toolchain is fetched into `.tools\` if you have none):
+1. **[Download for Windows x64](https://github.com/sonia4na/LocalCoderAgent/releases/latest/download/lca-windows-x64.zip)**
+   and extract the ZIP. The [latest release](https://github.com/sonia4na/LocalCoderAgent/releases/latest)
+   also includes Windows ARM64, Linux and macOS binaries and `SHA256SUMS`. Models are downloaded separately.
+
+2. **Open PowerShell in the extracted folder** and install for your user, without admin rights:
 
    ```powershell
-   powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1     # produces dist\lca.exe
+   .\lca.exe install
    ```
 
-   (`-ExecutionPolicy Bypass` is only needed if Windows blocks local scripts, which is the default on many PCs.)
-
-2. **Install it** so `lca` works in any terminal (copies it to `%LOCALAPPDATA%\Programs\LocalCoderAgent` and adds
-   that folder to your user PATH; no admin rights). `lca.exe` does this itself, no script needed:
-
-   ```powershell
-   .\dist\lca.exe install
-   ```
-
-   Once a release exists, `irm https://raw.githubusercontent.com/sonia4na/LocalCoderAgent/main/scripts/install.ps1 | iex`
-   downloads, verifies (against the release's `SHA256SUMS`) and installs it in one step. A release zip also holds
-   `lca.exe`: just run `.\lca.exe install` from the unpacked folder.
+   This adds `%LOCALAPPDATA%\Programs\LocalCoderAgent` to your user PATH. Alternatively, the
+   [PowerShell installer](scripts/install.ps1) downloads the right Windows binary, checks it against
+   `SHA256SUMS` and installs it. To build from source instead, see [Build and test](#build-and-test).
 
 3. **Open a new terminal.** Type `lca` in a project for the terminal agent, or
    [`lca setup`](#connect-vs-code-or-opencode) to use a local model in your editor.
+
+On **Linux or Apple Silicon**, download the matching binary, rename it to `lca`, then run
+`chmod +x lca` and `./lca install`. Add `~/.local/bin` to PATH if prompted. The Intel Mac CLI
+build does not have a managed inference engine.
 
 The first run looks at your computer (RAM, GPU, free disk), recommends a model, tells you how big the download is,
 and asks before fetching anything. It then downloads the pinned llama.cpp engine and the model once, checks their
@@ -278,6 +276,9 @@ Uninstall removes the matching LCA sign-in entry. Editor settings and backups ar
 After a purge the local key is gone; remove unused editor groups or rerun setup and update VS Code's key.
 
 ## Build and test
+
+On Windows the build script downloads a portable Go toolchain if needed. After building,
+run `.\dist\lca.exe install` to install the local build.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1    # vet, test, build dist\lca.exe (-Cross: other platforms, -Zip: release zip)
