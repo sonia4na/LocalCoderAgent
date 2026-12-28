@@ -101,6 +101,9 @@ func (e *Env) Inside(abs string) bool {
 
 // Grant allows a directory (or file) outside the workspace for the rest of the session.
 func (e *Env) Grant(abs string) {
+	if c, err := canonical(abs); err == nil {
+		abs = c // judged the same way as the paths it will be compared with (short names, links)
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.roots = append(e.roots, abs)

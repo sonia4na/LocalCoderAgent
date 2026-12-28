@@ -139,8 +139,12 @@ func TestReadOnlyCommands(t *testing.T) {
 		"git commit -m x", "git add .", "git checkout main", "git branch -D x", "git branch newname", "git tag v1",
 		"git remote add x y", "git config user.name x", "git diff --output=x", "git log --exec=foo",
 		"npm install", "go test ./...", "python script.py", "rm file", "ls; rm x", "cat a | sh", "echo hi > f",
-		"cat $HOME/x", "ls `whoami`", "git status && git push", "cat ../secret", "cat /etc/passwd", "ls C:\\Windows",
-		"cat ..\\x", "echo $(whoami)", "ls ~/..", "which ./evil", "git", "git foo",
+		"cat $HOME/x", "ls `whoami`", "git status && git push", "cat ../secret", "cat /etc/passwd",
+		"echo $(whoami)", "ls ~/..", "which ./evil", "git", "git foo",
+	}
+	if runtime.GOOS == "windows" {
+		// Backslash is a path separator only here; elsewhere these are odd file names inside the workspace.
+		notFree = append(notFree, "cat ..\\x", "ls C:\\Windows")
 	}
 	for _, c := range notFree {
 		v := check(t, p, r, "run_command", map[string]any{"command": c})
