@@ -4,6 +4,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf16"
@@ -27,6 +28,23 @@ func TestSetupConsent(t *testing.T) {
 	} {
 		if got := confirmChoice(strings.NewReader(tc.input), io.Discard, "Start?", true, tc.full); got != tc.want {
 			t.Errorf("input %q: got %q, want %q", tc.input, got, tc.want)
+		}
+	}
+}
+
+func TestCommonFlagsBeforeCommand(t *testing.T) {
+	cmds := map[string]func([]string) error{"doctor": cmdDoctor, "bench": cmdBench}
+	got := commandFirst([]string{"--home", "space here", "--offline", "bench", "starter", "--runs", "1"}, cmds)
+	want := []string{"bench", "--home", "space here", "--offline", "starter", "--runs", "1"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	for _, args := range [][]string{
+		{"--offline", "-p", "doctor"}, {"--offline", "--", "bench"}, {"--model", "doctor", "hello"},
+		{"--offline", "explain", "bench"}, {"--offline", "doctor this file"},
+	} {
+		if got := commandFirst(args, cmds); !slices.Equal(got, args) {
+			t.Errorf("%q was dispatched as %q", args, got)
 		}
 	}
 }

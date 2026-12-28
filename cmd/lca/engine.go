@@ -126,11 +126,19 @@ func serveEngine(ctx context.Context, a *app, info hw.Info, cands []engine.Varia
 	return nil
 }
 
-func firstInstalled(a *app, cands []engine.Variant) (engine.Variant, bool) {
+func installedCandidates(a *app, cands []engine.Variant) []engine.Variant {
+	var installed []engine.Variant
 	for _, v := range cands {
 		if engine.Installed(a.paths.Engine, v) {
-			return v, true
+			installed = append(installed, v)
 		}
+	}
+	return installed
+}
+
+func firstInstalled(a *app, cands []engine.Variant) (engine.Variant, bool) {
+	if installed := installedCandidates(a, cands); len(installed) != 0 {
+		return installed[0], true
 	}
 	return engine.Variant{}, false
 }

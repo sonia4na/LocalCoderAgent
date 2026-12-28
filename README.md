@@ -126,6 +126,8 @@ lca rm <model>               # delete a downloaded model
 Aliases: `flagship` / `qwen4`, `starter` / `small`. The context window is sized automatically from the memory
 that is free (`--ctx N` overrides). `lca engine status` shows which engine builds are installed and which one is
 preferred; `lca doctor` shows the device that will be used. `--engine cuda|vulkan|cpu` forces one.
+Chat reuses installed engines before offering a download. Use `lca engine install --engine cuda` to add CUDA.
+Common flags work on either side of a command: `lca --offline models` and `lca models --offline` are equivalent.
 
 ### Measure speed on your machine
 

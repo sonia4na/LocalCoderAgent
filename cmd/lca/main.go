@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -75,6 +76,7 @@ func run(args []string) int {
 		"bench":     cmdBench,
 		"eval":      cmdEval,
 	}
+	args = commandFirst(args, cmds)
 	if len(args) > 0 {
 		switch args[0] {
 		case "-h", "--help", "help":
@@ -85,6 +87,9 @@ func run(args []string) int {
 		}
 		if fn, ok := cmds[args[0]]; ok {
 			if err := fn(args[1:]); err != nil {
+				if errors.Is(err, flag.ErrHelp) {
+					return 0
+				}
 				fmt.Fprintln(os.Stderr, "error:", err)
 				return 1
 			}
@@ -98,6 +103,26 @@ func run(args []string) int {
 		}
 	}
 	return cmdChat(args)
+}
+
+// Let the same flag definitions identify leading common options. Chat-only flags and
+// an explicit "--" keep the remainder a request, even if it starts with a command name.
+func commandFirst(args []string, cmds map[string]func([]string) error) []string {
+	if len(args) < 2 || !strings.HasPrefix(args[0], "-") {
+		return args
+	}
+	fs := flag.NewFlagSet("lca", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	(&common{}).register(fs)
+	if err := fs.Parse(args); err != nil || fs.NArg() == 0 {
+		return args
+	}
+	i := len(args) - fs.NArg()
+	if i == 0 || args[i-1] == "--" || cmds[args[i]] == nil {
+		return args
+	}
+	out := append([]string{args[i]}, args[:i]...)
+	return append(out, args[i+1:]...)
 }
 
 // nearCommand returns the command a mistyped single word most likely meant, or "".

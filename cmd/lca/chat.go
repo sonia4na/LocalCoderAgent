@@ -146,6 +146,17 @@ func runChat(a *app, o chatOpts, prompt string) int {
 		}
 	}()
 
+	// Prefer a working local variant over fetching a new backend on every launch.
+	if installed := installedCandidates(a, cands); len(installed) > 0 {
+		cands = installed
+	} else if !a.cfg.Offline && !o.yes {
+		if !interactive {
+			return fail(a, errors.New("no matching engine is installed. Run: lca engine install"))
+		}
+		if !ask(a, fmt.Sprintf("Install the %s engine (%s download)?", cands[0].ID, humanBytes(cands[0].DownloadSize())), true) {
+			return fail(a, errors.New("engine setup cancelled. Run lca engine install to set up later"))
+		}
+	}
 	exe, err := prepareEngine(ctx, a, info, cands, false)
 	if err != nil {
 		return fail(a, err)
