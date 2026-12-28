@@ -779,6 +779,41 @@ func TestSessionIsWrittenAndRestored(t *testing.T) {
 	}
 }
 
+func TestNotesRideAlongWithTheNextRequest(t *testing.T) {
+	r := newRig(t, perm.ModeAsk, true, step{text: "one"}, step{text: "two"})
+	r.ag.Note("I ran `git status`:\nclean")
+	r.ag.Note("  ")
+	r.run("what now?")
+	r.run("and then?")
+	h := r.ag.History()
+	if got := h[0].Content; !strings.HasPrefix(got, "I ran `git status`:\nclean") || !strings.HasSuffix(got, "what now?") {
+		t.Errorf("first message: %q", got)
+	}
+	if h[2].Content != "and then?" {
+		t.Errorf("a note is delivered once: %q", h[2].Content)
+	}
+}
+
+func TestSetEngineSwitchesServerAndContext(t *testing.T) {
+	r := newRig(t, perm.ModeAsk, true, step{text: "old"})
+	r.run("a")
+	other := newServer(t, step{text: "new"})
+	r.ag.SetEngine(other.client(), 65536)
+	res, err := r.run("b")
+	if err != nil || res.Text != "new" {
+		t.Fatalf("%+v %v", res, err)
+	}
+	if len(other.requests()) != 1 || len(r.srv.requests()) != 1 {
+		t.Errorf("requests: new=%d old=%d", len(other.requests()), len(r.srv.requests()))
+	}
+	if r.ag.Ctx() != 65536 {
+		t.Errorf("ctx %d", r.ag.Ctx())
+	}
+	if n := len(other.requests()[0]["messages"].([]any)); n != 4 {
+		t.Errorf("the whole history goes to the new engine: %d messages", n)
+	}
+}
+
 func TestSummarize(t *testing.T) {
 	for _, c := range []struct{ name, args, want string }{
 		{"read_file", `{"path":"a/b.go","start":10,"end":50}`, "read_file a/b.go:10-50"},

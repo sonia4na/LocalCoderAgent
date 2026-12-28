@@ -81,6 +81,7 @@ type Agent struct {
 	lastLen int
 	// do not try to compact again until the history has this many messages (after a failed attempt)
 	noCompactUntil int
+	notes          []string // context to put in front of the next request (output of a !command)
 
 	// per-turn state
 	calls   int
@@ -139,10 +140,37 @@ func (a *Agent) History() []llm.Message {
 	return append([]llm.Message(nil), a.msgs...)
 }
 
+// Note queues text that is placed in front of the user's next request, so the model sees what the user ran
+// or looked at without an extra model round trip.
+func (a *Agent) Note(text string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if strings.TrimSpace(text) != "" {
+		a.notes = append(a.notes, text)
+	}
+}
+
+// SetEngine points the agent at a (re)started engine. The history stays; the next request re-processes
+// it, since the new engine's cache is empty.
+func (a *Agent) SetEngine(client *llm.Client, ctx int) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.cfg.Client = client
+	if ctx > 0 {
+		a.cfg.Ctx = ctx
+	}
+	a.lastUse, a.lastLen = 0, 0
+	a.noCompactUntil = 0
+}
+
+// Ctx returns the context window the agent plans for.
+func (a *Agent) Ctx() int { a.mu.Lock(); defer a.mu.Unlock(); return a.cfg.Ctx }
+
 // Reset forgets the conversation (the session file keeps what was said before).
 func (a *Agent) Reset(s *session.Session) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	a.notes = nil
 	a.msgs = nil
 	a.lastUse, a.lastLen = 0, 0
 	a.cfg.Session = s
@@ -182,9 +210,14 @@ func (a *Agent) Run(ctx context.Context, request string) (res TurnResult, err er
 	text := request
 	a.mu.Lock()
 	first := len(a.msgs) == 0
+	notes := a.notes
+	a.notes = nil
 	a.mu.Unlock()
+	if len(notes) > 0 {
+		text = strings.Join(notes, "\n\n") + "\n\n" + request
+	}
 	if first && !a.cfg.SkipProject {
-		text = ProjectContext(ctx, a.cfg.Env, a.cfg.Tools) + "\n\n" + request
+		text = ProjectContext(ctx, a.cfg.Env, a.cfg.Tools) + "\n\n" + text
 	}
 	a.add(llm.Message{Role: "user", Content: text})
 
