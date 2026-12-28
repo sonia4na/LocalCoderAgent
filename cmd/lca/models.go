@@ -44,6 +44,9 @@ func gibStr(g float64) string { return fmt.Sprintf("%.1f GiB", g) }
 // recommend picks the best model for this computer, preferring what is already installed when it
 // is close in the ladder (see resolveModel for the runtime choice).
 func recommend(a *app, info hw.Info) (catalog.Decision, error) {
+	if a.cfg.Engine == "cpu" {
+		info.GPUs = nil
+	}
 	return catalog.Pick(catalog.PickInput{
 		Info:        info,
 		Ctx:         a.cfg.Ctx,

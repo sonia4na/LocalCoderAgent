@@ -12,6 +12,7 @@ import (
 	"github.com/sonia4na/LocalCoderAgent/internal/catalog"
 	"github.com/sonia4na/LocalCoderAgent/internal/config"
 	"github.com/sonia4na/LocalCoderAgent/internal/engine"
+	"github.com/sonia4na/LocalCoderAgent/internal/hw"
 )
 
 func TestSetupConsent(t *testing.T) {
@@ -91,6 +92,29 @@ func TestBenchmarkFlagsExcludePrivateArguments(t *testing.T) {
 	}
 	if !strings.Contains(got, "-c 8192") || !strings.Contains(got, "--spec-type ngram-mod") {
 		t.Errorf("missing tuning flags: %s", got)
+	}
+}
+
+func TestRecommendationUsesAvailableGPUOnly(t *testing.T) {
+	a := &app{cfg: config.Defaults()}
+	a.paths.Models = t.TempDir()
+	info := hw.Info{RAMTotalMiB: 16384, RAMFreeMiB: 12000, GPUs: hw.ParseNvidiaSMI("NVIDIA GeForce, 8192, 3072, 610.88")}
+	for _, tc := range []struct {
+		backend string
+		free    int
+		wantGiB float64
+	}{
+		{"auto", 3072, 2},
+		{"auto", 1024, 0},
+		{"auto", 0, 0},
+		{"cpu", 8192, 0},
+	} {
+		a.cfg.Engine = tc.backend
+		info.GPUs[0].FreeMiB = tc.free
+		d, err := recommend(a, info)
+		if err != nil || d.Budget.VRAMGiB != tc.wantGiB {
+			t.Errorf("%s with %d MiB free: budget %+v, err %v", tc.backend, tc.free, d.Budget, err)
+		}
 	}
 }
 

@@ -192,8 +192,12 @@ Where things live (Windows): data in `%LOCALAPPDATA%\LocalCoderAgent` (`engine\`
   installed models, and your settings.
 - **The engine exited:** your next interactive request reloads the model with the conversation intact. A turn
   that stopped partway through is never replayed automatically. Check `/diff` before retrying.
-- **It runs on the CPU, or is slow:** the GPU may be too small or busy. Check `lca doctor`, close other GPU
-  programs, try `--engine vulkan` or `--engine cuda`, or a smaller model (`lca use qwen3.5-9b`).
+- **Sharing a GPU:** `lca doctor` shows the selected device. If `nvidia-smi` reports less free memory than
+  the engine, lca increases the engine's memory margin by the difference. In automatic mode it skips an
+  NVIDIA GPU with 1 GiB or less available. This checks memory, not how busy the GPU is. To leave it free
+  for another app, use `lca --engine cpu --model starter --effort off`.
+- **Loading is stuck:** Ctrl+C cancels startup. If the engine still isn't ready after five minutes, lca
+  stops it and shows the log path. Try a smaller model or context (`--model starter --ctx 8192`).
 - **Antivirus quarantines `llama-server.exe`:** it is an unsigned open-source binary; add the `engine\` folder of
   the data folder to your exclusions.
 - **A download was interrupted:** run the same command again; it resumes and re-verifies.

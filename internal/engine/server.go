@@ -188,14 +188,14 @@ func Start(ctx context.Context, exe string, o Options, logPath string, progress 
 	}
 	go func() { _ = cmd.Wait(); close(s.exited) }()
 
-	if err := s.waitReady(ctx, progress); err != nil {
+	if err := s.waitReady(ctx, 5*time.Minute, progress); err != nil {
 		tail := LogTail(logPath, 60)
 		s.Stop()
 		kind, hint := Classify(tail)
 		var se *StartError
 		if errors.As(err, &se) {
 			se.Tail = tail
-			if hint != "" {
+			if hint != "" && se.Kind != FailTimeout {
 				se.Kind, se.Hint = kind, hint
 			}
 			return nil, se
@@ -210,7 +210,13 @@ func Start(ctx context.Context, exe string, o Options, logPath string, progress 
 
 var healthClient = &http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{Proxy: nil}}
 
-func (s *Server) waitReady(ctx context.Context, progress func(time.Duration)) error {
+func (s *Server) waitReady(ctx context.Context, timeout time.Duration, progress func(time.Duration)) error {
+	ctx, cancel := context.WithTimeoutCause(ctx, timeout, &StartError{
+		Kind:    FailTimeout,
+		Hint:    fmt.Sprintf("the engine did not become ready within %s; try --engine cpu or a smaller model", timeout),
+		LogPath: s.LogPath,
+	})
+	defer cancel()
 	start := time.Now()
 	tick := time.NewTicker(400 * time.Millisecond)
 	defer tick.Stop()
@@ -218,7 +224,7 @@ func (s *Server) waitReady(ctx context.Context, progress func(time.Duration)) er
 	for {
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
+			return context.Cause(ctx)
 		case <-s.exited:
 			return &StartError{LogPath: s.LogPath}
 		case <-tick.C:

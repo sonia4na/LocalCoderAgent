@@ -57,7 +57,8 @@ func BuildArgs(o Options) []string {
 			a = append(a, "--moe-cache-fit")
 		}
 		if o.Caps.Engram {
-			a = append(a, "--load-mode", "mmap", "--lazy-mode", "on", "-ot", "per_layer_token_embd=CPU")
+			// Lazy mmap handles per-layer embeddings. A tensor override disables llama.cpp's memory fitter.
+			a = append(a, "--load-mode", "mmap", "--lazy-mode", "on")
 		}
 		switch {
 		case o.Spec == "mtp" && o.Caps.MTP:

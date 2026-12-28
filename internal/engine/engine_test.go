@@ -65,17 +65,20 @@ func fakeEngine(mode string, args []string) int {
 func TestBuildArgsFlagshipAndMinimal(t *testing.T) {
 	o := Options{
 		ModelPath: "m.gguf", Port: 8123, APIKey: "k", Ctx: 131072, Device: "Vulkan1", Spec: "mtp",
-		Caps: Caps{MoE: true, Engram: true, MTP: true}, CacheRAMMiB: 4096,
+		Caps: Caps{MoE: true, Engram: true, MTP: true}, CacheRAMMiB: 4096, FitTargetMiB: 5106,
 	}
 	got := " " + strings.Join(BuildArgs(o), " ") + " "
 	for _, want := range []string{
 		" -m m.gguf ", " --host 127.0.0.1 ", " --port 8123 ", " --api-key k ", " --no-webui ", " --jinja ", " -np 1 ",
-		" -c 131072 ", " -dev Vulkan1 ", " --moe-cache-fit ", " --lazy-mode on ", " -ot per_layer_token_embd=CPU ",
-		" --spec-type draft-mtp ", " --cache-ram 4096 ",
+		" -c 131072 ", " -dev Vulkan1 ", " --moe-cache-fit ", " --lazy-mode on ", " --load-mode mmap ",
+		" --spec-type draft-mtp ", " --cache-ram 4096 ", " --fit-target 5106 ",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("args missing %q in %s", want, got)
 		}
+	}
+	if strings.Contains(got, " -ot ") {
+		t.Fatal("tensor overrides disable the memory fitter")
 	}
 	o.Minimal = true
 	min := strings.Join(BuildArgs(o), " ")
@@ -84,7 +87,7 @@ func TestBuildArgsFlagshipAndMinimal(t *testing.T) {
 			t.Errorf("minimal args still contain %s", bad)
 		}
 	}
-	if !strings.Contains(min, "-dev Vulkan1") || !strings.Contains(min, "-c 131072") {
+	if !strings.Contains(min, "-dev Vulkan1") || !strings.Contains(min, "-c 131072") || !strings.Contains(min, "--fit-target 5106") {
 		t.Errorf("minimal args lost essentials: %s", min)
 	}
 }
@@ -158,12 +161,32 @@ func TestEveryVariantHasDigestAndSize(t *testing.T) {
 
 func TestPickDevice(t *testing.T) {
 	devs := hw.ParseEngineDevices("  Vulkan0: AMD Radeon(TM) Graphics (32570 MiB, 30941 MiB free)\n  Vulkan1: NVIDIA GeForce RTX 3070 (8017 MiB, 7249 MiB free)\n")
-	if id, _ := PickDevice(devs); id != "Vulkan1" {
-		t.Fatalf("picked %s", id)
+	if dev := PickDevice(devs, hw.Info{}, "auto"); dev.ID != "Vulkan1" || dev.FitTargetMiB != 0 {
+		t.Fatalf("picked %#v", dev)
 	}
 	igpu := hw.ParseEngineDevices("  Vulkan0: AMD Radeon(TM) Graphics (32570 MiB, 30941 MiB free)\n")
-	if id, _ := PickDevice(igpu); id != "none" {
-		t.Fatalf("iGPU-only should give none, got %s", id)
+	if dev := PickDevice(igpu, hw.Info{}, "auto"); dev.ID != "none" || dev.LowVRAM {
+		t.Fatalf("iGPU-only should give CPU, got %#v", dev)
+	}
+}
+
+func TestSharedGPUHeadroom(t *testing.T) {
+	devs := []hw.EngineDevice{{ID: "CUDA0", Name: "NVIDIA GeForce", FreeMiB: 7113}}
+	info := hw.Info{GPUs: hw.ParseNvidiaSMI("NVIDIA GeForce, 8192, 3031, 610.88")}
+	dev := PickDevice(devs, info, "auto")
+	if dev.ID != "CUDA0" || devs[0].FreeMiB-dev.FitTargetMiB != 3031-1024 {
+		t.Fatalf("wrong budget for shared GPU: %#v", dev)
+	}
+	info.GPUs[0].FreeMiB = 1024
+	if dev := PickDevice(devs, info, "auto"); dev.ID != "none" || !dev.LowVRAM {
+		t.Fatalf("expected automatic CPU fallback, got %#v", dev)
+	}
+	if dev := PickDevice(devs, info, "cuda"); dev.ID != "CUDA0" {
+		t.Fatalf("explicit backend ignored: %#v", dev)
+	}
+	devs = append(devs, hw.EngineDevice{ID: "CUDA1", Name: "NVIDIA Quadro", FreeMiB: 4096})
+	if dev := PickDevice(devs, info, "auto"); dev.ID != "CUDA1" || dev.LowVRAM || dev.FitTargetMiB != 0 {
+		t.Fatalf("second GPU should remain available: %#v", dev)
 	}
 }
 
@@ -262,6 +285,19 @@ func TestStartWaitsForHealthAndStops(t *testing.T) {
 	case <-s.Exited():
 	case <-time.After(5 * time.Second):
 		t.Fatal("engine still running after Stop")
+	}
+}
+
+func TestReadinessTimeoutAndCancellation(t *testing.T) {
+	s := &Server{LogPath: "engine.log", exited: make(chan struct{})}
+	err := s.waitReady(t.Context(), 10*time.Millisecond, nil)
+	if se, ok := err.(*StartError); !ok || se.Kind != FailTimeout || se.LogPath != s.LogPath {
+		t.Fatalf("stalled engine: %v", err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := s.waitReady(ctx, time.Minute, nil); err != context.Canceled {
+		t.Fatalf("user cancellation: %v", err)
 	}
 }
 

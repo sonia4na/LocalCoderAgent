@@ -59,11 +59,15 @@ func ComputeBudget(info hw.Info) Budget {
 	ram = max(ram, 0)
 	var vram float64
 	if g := info.BestGPU(); g != nil {
-		free := float64(g.FreeMiB)
-		if free <= 0 {
-			free = 0.85 * float64(g.TotalMiB)
+		if g.FreeMeasured {
+			vram = float64(max(g.FreeMiB-hw.GPUReserveMiB, 0)) / 1024
+		} else {
+			free := float64(g.FreeMiB)
+			if free <= 0 {
+				free = 0.85 * float64(g.TotalMiB)
+			}
+			vram = max(free/1024-0.5, 0)
 		}
-		vram = max(free/1024-0.5, 0)
 	}
 	return Budget{RAMGiB: ram, VRAMGiB: vram, ReserveGiB: reserve, UsableGiB: ram + vram}
 }

@@ -72,8 +72,7 @@ func cmdEngine(args []string) error {
 		for _, d := range devs {
 			fmt.Printf("  %-10s %s (%d MiB, %d MiB free)\n", d.ID, d.Name, d.TotalMiB, d.FreeMiB)
 		}
-		id, _ := engine.PickDevice(devs)
-		fmt.Printf("\nlca will use: %s\n", id)
+		fmt.Printf("\nlca will use: %s\n", engine.PickDevice(devs, info, a.cfg.Engine))
 	case "serve":
 		if len(rest) < 2 {
 			return fmt.Errorf("usage: lca engine serve <model.gguf>")
@@ -96,11 +95,11 @@ func serveEngine(ctx context.Context, a *app, info hw.Info, cands []engine.Varia
 	if err != nil {
 		return err
 	}
-	dev, _ := engine.PickDevice(devs)
+	dev := engine.PickDevice(devs, hw.Probe(ctx), a.cfg.Engine)
 	if err := a.paths.Ensure(); err != nil {
 		return err
 	}
-	opts := engine.Options{ModelPath: model, Device: dev, Ctx: a.cfg.Ctx}
+	opts := engine.Options{ModelPath: model, Device: dev.ID, Ctx: a.cfg.Ctx, FitTargetMiB: dev.FitTargetMiB}
 	if opts.Ctx == 0 {
 		opts.Ctx = 32768
 	}

@@ -10,16 +10,20 @@ import (
 	"strings"
 )
 
+// GPUReserveMiB is llama.cpp's default free-memory target.
+const GPUReserveMiB = 1024
+
 // GPU describes one graphics device.
 type GPU struct {
-	Name      string
-	Vendor    string // nvidia | amd | intel | apple | other
-	Discrete  bool
-	TotalMiB  int
-	FreeMiB   int
-	Driver    string
-	CUDAMajor int // NVIDIA driver's supported CUDA version (0 if unknown)
-	CUDAMinor int
+	Name         string
+	Vendor       string // nvidia | amd | intel | apple | other
+	Discrete     bool
+	TotalMiB     int
+	FreeMiB      int
+	FreeMeasured bool // a measured zero is different from an unavailable reading
+	Driver       string
+	CUDAMajor    int // NVIDIA driver's supported CUDA version (0 if unknown)
+	CUDAMinor    int
 }
 
 // Info is a snapshot of the machine.

@@ -161,7 +161,7 @@ func runChat(a *app, o chatOpts, prompt string) int {
 	if err != nil {
 		return fail(a, err)
 	}
-	h, err := newHost(ctx, a, info, exe)
+	h, err := newHost(ctx, a, exe)
 	if err != nil {
 		return fail(a, err)
 	}
@@ -189,10 +189,10 @@ func runChat(a *app, o chatOpts, prompt string) int {
 		}
 		return fail(a, err)
 	}
-	a.log.Info("engine ready", "model", cm.Model.ID, "ctx", eng.Ctx, "device", h.device, "seconds", time.Since(t0).Seconds())
+	a.log.Info("engine ready", "model", cm.Model.ID, "ctx", eng.Ctx, "device", h.device.ID, "seconds", time.Since(t0).Seconds())
 	if !printMode {
-		where := "on " + h.device
-		if h.device == "none" {
+		where := "on " + h.device.ID
+		if h.device.ID == "none" {
 			where = "on the CPU"
 		}
 		fmt.Fprintln(a.out, st.Dim(fmt.Sprintf("  Ready in %.1f s %s", time.Since(t0).Seconds(), where)))

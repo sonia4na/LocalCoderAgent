@@ -102,6 +102,7 @@ func cmdBench(args []string) error {
 	}
 	var baseline, best float64
 	winner := "none"
+	device := h.device
 	for i, mode := range modes {
 		if i > 0 {
 			fmt.Fprintln(a.out, "Cooling down for 15 seconds...")
@@ -109,6 +110,12 @@ func cmdBench(args []string) error {
 			case <-ctx.Done():
 				return ctx.Err()
 			case <-time.After(15 * time.Second):
+			}
+			if err := h.refreshDevice(ctx); err != nil {
+				return err
+			}
+			if h.device.ID != device.ID || h.device.Name != device.Name {
+				return fmt.Errorf("device changed from %s to %s; repeat --tune when the device is available", device, h.device)
 			}
 		}
 		a.cfg.Spec = mode
@@ -139,7 +146,7 @@ func cmdBench(args []string) error {
 func measureModel(ctx context.Context, h *host, m catalog.Model, want, runs, promptTokens, decodeTokens int, tuning bool) (float64, error) {
 	a := h.a
 	w := a.out
-	vramBefore := freeVRAM(hw.Probe(ctx), h.gpu.Name)
+	vramBefore := freeVRAM(h.info, h.device.Name)
 	fmt.Fprintf(w, "Loading %s (spec: %s) ...\n", m.Label(), a.cfg.Spec)
 	t0 := time.Now()
 	eng, err := h.start(ctx, m, want, nil, func(s string) { fmt.Fprintln(w, " ", s) })
@@ -172,13 +179,10 @@ func measureModel(ctx context.Context, h *host, m catalog.Model, want, runs, pro
 
 	ramMiB := proc.WorkingSetMiB(h.srv.PID())
 	vramUsed := 0
-	if before, after := vramBefore, freeVRAM(hw.Probe(ctx), h.gpu.Name); before > 0 && after > 0 && before > after {
+	if before, after := vramBefore, freeVRAM(hw.Probe(ctx), h.device.Name); before > 0 && after > 0 && before > after {
 		vramUsed = before - after
 	}
-	where := h.device
-	if where == "none" {
-		where = "CPU"
-	}
+	where := h.device.String()
 	fmt.Fprintf(w, "\nBenchmark: %s on %s, %dK context, speculative decoding %s\n", m.Label(), where, eng.Ctx/1024, a.cfg.Spec)
 	fmt.Fprintf(w, "  Load       %6.1f s\n", load.Seconds())
 	fmt.Fprintf(w, "  Prefill    %6.0f tok/s   (%d-token prompt, first token after %.1f s)\n", prefill.PrefillTPS, prefill.PromptN, prefill.TTFT.Seconds())

@@ -263,8 +263,18 @@ func cmdDoctor(args []string) error {
 			for _, d := range devs {
 				row(w, "Device", fmt.Sprintf("%s: %s (%d MiB, %d MiB free)", d.ID, d.Name, d.TotalMiB, d.FreeMiB))
 			}
-			id, _ := engine.PickDevice(devs)
-			row(w, "Will use", id)
+			dev := engine.PickDevice(devs, info, a.cfg.Engine)
+			row(w, "Will use", dev.String())
+			if dev.LowVRAM {
+				row(w, "Note", "Using the CPU because the GPU has 1 GiB or less free.")
+			} else if dev.FitTargetMiB > 0 {
+				row(w, "GPU margin", fmt.Sprintf("%d MiB (accounting for other applications)", dev.FitTargetMiB))
+			}
+			if dev.ID == "none" {
+				info.GPUs = nil
+			}
+		} else {
+			row(w, "Device error", err.Error())
 		}
 	} else {
 		row(w, "Installed", "no")

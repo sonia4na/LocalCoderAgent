@@ -30,7 +30,7 @@ func ParseNvidiaSMI(csv string) []GPU {
 		}
 		gpus = append(gpus, GPU{
 			Name: strings.TrimSpace(f[0]), Vendor: "nvidia", Discrete: true,
-			TotalMiB: total, FreeMiB: free, Driver: strings.TrimSpace(f[3]),
+			TotalMiB: total, FreeMiB: free, FreeMeasured: true, Driver: strings.TrimSpace(f[3]),
 		})
 	}
 	return gpus

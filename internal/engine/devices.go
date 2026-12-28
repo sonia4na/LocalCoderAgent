@@ -50,23 +50,51 @@ func Smoke(ctx context.Context, exe string, v Variant) error {
 	return fmt.Errorf("no %s device is available", v.Backend)
 }
 
-// PickDevice chooses the `-dev` value: the discrete GPU with the most free memory, or "none" for CPU-only.
-// Integrated GPUs are skipped because they share system RAM and are usually slower than the CPU path.
-func PickDevice(devs []hw.EngineDevice) (id string, dev hw.EngineDevice) {
-	best := -1
-	for i, d := range devs {
+// Device is the selected llama.cpp device and its required memory headroom.
+type Device struct {
+	ID, Name     string
+	FitTargetMiB int
+	LowVRAM      bool
+}
+
+func (d Device) String() string {
+	if d.ID == "none" {
+		return "CPU"
+	}
+	return d.ID
+}
+
+// PickDevice chooses the discrete GPU with the most available memory, or "none" for CPU-only.
+func PickDevice(devs []hw.EngineDevice, info hw.Info, backend string) Device {
+	best := Device{ID: "none"}
+	bestFree := -1
+	for _, d := range devs {
 		if _, discrete := hw.Classify(d.Name); !discrete {
 			continue
 		}
 		if strings.HasPrefix(strings.ToLower(d.ID), "cpu") {
 			continue
 		}
-		if best < 0 || d.FreeMiB > devs[best].FreeMiB {
-			best = i
+		// Windows may report a per-process budget well above the physical VRAM still free.
+		free, measured := d.FreeMiB, false
+		for _, g := range info.GPUs {
+			if g.Name == d.Name && g.FreeMeasured {
+				free, measured = min(free, g.FreeMiB), true
+			}
+		}
+		if measured && free <= hw.GPUReserveMiB && backend == "auto" {
+			if best.ID == "none" {
+				best.LowVRAM = true
+			}
+			continue
+		}
+		if free > bestFree {
+			bestFree = free
+			best = Device{ID: d.ID, Name: d.Name}
+			if free < d.FreeMiB {
+				best.FitTargetMiB = hw.GPUReserveMiB + d.FreeMiB - free
+			}
 		}
 	}
-	if best < 0 {
-		return "none", hw.EngineDevice{}
-	}
-	return devs[best].ID, devs[best]
+	return best
 }

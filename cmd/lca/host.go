@@ -24,8 +24,7 @@ type host struct {
 	a      *app
 	info   hw.Info
 	exe    string
-	device string
-	gpu    hw.EngineDevice
+	device engine.Device
 
 	mu    sync.Mutex
 	srv   *engine.Server
@@ -35,13 +34,26 @@ type host struct {
 	extra []string // additional llama-server arguments (set by `lca bench` for tuning experiments)
 }
 
-func newHost(ctx context.Context, a *app, info hw.Info, exe string) (*host, error) {
-	devs, err := engine.ListDevices(ctx, exe)
-	if err != nil {
-		return nil, fmt.Errorf("the engine cannot list its devices: %w", err)
+func newHost(ctx context.Context, a *app, exe string) (*host, error) {
+	h := &host{a: a, exe: exe}
+	if err := h.refreshDevice(ctx); err != nil {
+		return nil, err
 	}
-	dev, gpu := engine.PickDevice(devs)
-	return &host{a: a, info: info, exe: exe, device: dev, gpu: gpu}, nil
+	return h, nil
+}
+
+// Sample after downloads and after releasing the previous model, not while it still owns VRAM.
+func (h *host) refreshDevice(ctx context.Context) error {
+	devs, err := engine.ListDevices(ctx, h.exe)
+	if err != nil {
+		return fmt.Errorf("the engine cannot list its devices: %w", err)
+	}
+	h.info = hw.Probe(ctx)
+	h.device = engine.PickDevice(devs, h.info, h.a.cfg.Engine)
+	if h.device.ID == "none" {
+		h.info.GPUs = nil
+	}
+	return nil
 }
 
 // Diagnostics must never start a download, even when the user's session is online.
@@ -56,7 +68,7 @@ func localHost(ctx context.Context, a *app) (*host, error) {
 	if err != nil {
 		return nil, err
 	}
-	return newHost(ctx, a, info, exe)
+	return newHost(ctx, a, exe)
 }
 
 // fitCtx is the largest context (at most want) whose estimated memory use fits this computer.
@@ -73,7 +85,7 @@ func (h *host) fitCtx(m catalog.Model, want int) int {
 }
 
 func (h *host) tuningPath(m catalog.Model, ctx int) string {
-	key := fmt.Sprintf("%s\n%s\n%s\n%s\n%s\n%s\n%d", engine.Build, h.exe, h.info.CPUName, h.gpu.Name, m.ID, m.Path, ctx)
+	key := fmt.Sprintf("%s\n%s\n%s\n%s\n%s\n%s\n%d", engine.Build, h.exe, h.info.CPUName, h.device.Name, m.ID, m.Path, ctx)
 	return filepath.Join(h.a.paths.Cache, fmt.Sprintf("tuned-%x.txt", sha256.Sum256([]byte(key))))
 }
 
@@ -105,12 +117,13 @@ func (h *host) spec(m catalog.Model, ctx int) string {
 // reports automatic fallbacks (a smaller context, dropped tuning flags).
 func (h *host) start(ctx context.Context, m catalog.Model, want int, tick func(time.Duration), notice func(string)) (repl.Engine, error) {
 	opts := engine.Options{
-		ModelPath: m.MainPath(h.a.paths.Models),
-		Device:    h.device,
-		Ctx:       want,
-		Spec:      h.spec(m, want),
-		Caps:      engine.Caps{MoE: m.MoE, Engram: m.Engram, MTP: m.MTP},
-		Extra:     h.extra,
+		ModelPath:    m.MainPath(h.a.paths.Models),
+		Device:       h.device.ID,
+		FitTargetMiB: h.device.FitTargetMiB,
+		Ctx:          want,
+		Spec:         h.spec(m, want),
+		Caps:         engine.Caps{MoE: m.MoE, Engram: m.Engram, MTP: m.MTP},
+		Extra:        h.extra,
 	}
 	srv, used, err := engine.StartWithFallback(ctx, h.exe, opts, filepath.Join(h.a.paths.Logs, "engine.log"), tick, notice)
 	if err != nil {
@@ -155,6 +168,9 @@ func (h *host) Restart(ctx context.Context) (repl.Engine, error) {
 	m, size := h.model, h.ctx
 	h.mu.Unlock()
 	h.stop()
+	if err := h.refreshDevice(ctx); err != nil {
+		return repl.Engine{}, err
+	}
 	return h.start(ctx, m, size, nil, nil)
 }
 
@@ -196,6 +212,9 @@ func (h *host) Switch(ctx context.Context, id string) (repl.Engine, error) {
 	prevCtx := h.ctx
 	h.mu.Unlock()
 	h.stop()
+	if err := h.refreshDevice(ctx); err != nil {
+		return repl.Engine{}, err
+	}
 	want := h.a.cfg.Ctx
 	eng, err := h.start(ctx, next, h.fitCtx(next, want), nil, nil)
 	if err == nil {
