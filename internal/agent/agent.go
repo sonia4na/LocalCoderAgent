@@ -59,6 +59,7 @@ type TurnResult struct {
 	Text      string // the model's final answer
 	Steps     int    // model requests made
 	ToolCalls int
+	Repairs   int    // invalid tool requests
 	Reason    string // why the turn ended when it was not a normal answer
 }
 
@@ -209,7 +210,7 @@ func (a *Agent) newCallID() string {
 func (a *Agent) Run(ctx context.Context, request string) (res TurnResult, err error) {
 	a.calls, a.repairs, a.stop = 0, 0, ""
 	a.guard = map[string]*loopGuard{}
-	defer func() { res.ToolCalls = a.calls }()
+	defer func() { res.ToolCalls, res.Repairs = a.calls, a.repairs }()
 
 	if a.cfg.Undo != nil {
 		a.cfg.Undo.Begin(oneLine(request, 80))

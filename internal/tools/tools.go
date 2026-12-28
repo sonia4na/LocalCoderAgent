@@ -69,9 +69,14 @@ type Registry struct {
 
 // Default returns the standard tool set.
 func Default() *Registry {
+	return WithRunner(runCommand{})
+}
+
+// WithRunner replaces the shell, so evaluations can offer a built-in check instead of executing code.
+func WithRunner(runner Tool) *Registry {
 	r := &Registry{byName: map[string]Tool{}}
 	for _, t := range []Tool{
-		readFile{}, listDir{}, findFiles{}, grepTool{}, editFile{}, writeFile{}, runCommand{}, todoTool{},
+		readFile{}, listDir{}, findFiles{}, grepTool{}, editFile{}, writeFile{}, runner, todoTool{},
 	} {
 		r.byName[t.Name()] = t
 		r.order = append(r.order, t.Name())

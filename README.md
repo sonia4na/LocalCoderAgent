@@ -139,6 +139,11 @@ It saves a local choice for this model, engine, hardware and context size. Specu
 at least 5% for equal amounts of writing and rewriting. Use `--spec none|ngram|mtp` instead to measure just one
 mode without changing the saved choice.
 
+`lca eval [model] --effort off` runs six short coding exercises with the actual agent in temporary folders.
+It checks Go syntax and expected source changes, JSON values, a read-only diagnosis, a check/fix/recheck
+cycle and byte-for-byte undo. It never executes generated code or shell commands. These are narrow regression
+checks, not a general quality score: a different but valid implementation can fail a source comparison.
+
 ## Offline, portable and bundled
 
 - `--offline` (or `lca config set offline true`) refuses every network request, so nothing can be downloaded by accident.

@@ -37,6 +37,7 @@ Setup and maintenance:
   lca import <file|folder>    add a GGUF you downloaded elsewhere
   lca bundle [model] [--zip]  pack lca, the engine and a model into a folder for offline computers
   lca bench [model]           measure speed and memory use of a model on this computer
+  lca eval [model]            try six offline coding tasks in temporary folders
   lca rm <model>              delete a downloaded model
   lca engine [status|install] manage the local inference engine
   lca config [get|set|list]   view or change settings
@@ -72,6 +73,7 @@ func run(args []string) int {
 		"uninstall": cmdUninstall,
 		"bundle":    cmdBundle,
 		"bench":     cmdBench,
+		"eval":      cmdEval,
 	}
 	if len(args) > 0 {
 		switch args[0] {
